@@ -1,49 +1,49 @@
 {
-  "hash": "789456ac",
+  "hash": "7f29aa6e",
   "configHash": "a0a79a23",
-  "lockfileHash": "90a6f229",
-  "browserHash": "769f2df7",
+  "lockfileHash": "f0357c9f",
+  "browserHash": "0d62c0d3",
   "optimized": {
     "react/jsx-dev-runtime": {
       "src": "../../node_modules/react/jsx-dev-runtime.js",
       "file": "react_jsx-dev-runtime.js",
-      "fileHash": "9893302b",
+      "fileHash": "36889a04",
       "needsInterop": true
     },
     "react": {
       "src": "../../node_modules/react/index.js",
       "file": "react.js",
-      "fileHash": "fdc2f2f6",
+      "fileHash": "b8e46a47",
       "needsInterop": true
     },
     "react-dom/client": {
       "src": "../../node_modules/react-dom/client.js",
       "file": "react-dom_client.js",
-      "fileHash": "90c5ae76",
+      "fileHash": "8c33dff2",
       "needsInterop": true
     },
     "@tanstack/react-query": {
       "src": "../../node_modules/@tanstack/react-query/build/modern/index.js",
       "file": "@tanstack_react-query.js",
-      "fileHash": "1ea799db",
+      "fileHash": "939d1857",
       "needsInterop": false
     },
     "lucide-react": {
       "src": "../../node_modules/lucide-react/dist/esm/lucide-react.js",
       "file": "lucide-react.js",
-      "fileHash": "1d5cbd1f",
+      "fileHash": "7b8d4e64",
       "needsInterop": false
     },
     "clsx": {
       "src": "../../node_modules/clsx/dist/clsx.mjs",
       "file": "clsx.js",
-      "fileHash": "a941ab2e",
+      "fileHash": "d937bffc",
       "needsInterop": false
     },
     "tailwind-merge": {
       "src": "../../node_modules/tailwind-merge/dist/bundle-mjs.mjs",
       "file": "tailwind-merge.js",
-      "fileHash": "3f4cac88",
+      "fileHash": "504d2492",
       "needsInterop": false
     }
   },
