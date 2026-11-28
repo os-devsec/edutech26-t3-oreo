@@ -1,0 +1,333 @@
+{
+  "name": "08 · Reporte general de cobranza",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "reporte-cobranza",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "b836f6d8-2a5b-43d4-8f08-1c8ad58257d1",
+      "name": "Pedir reporte",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "2fd6b9f0-8948-459f-9e1d-955bdeffe0e9"
+    },
+    {
+      "parameters": {
+        "jsCode": "function sha256Hex(texto) {\n  const bytes = Array.from(unescape(encodeURIComponent(texto))).map(c => c.charCodeAt(0));\n  const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];\n  const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];\n  const l = bytes.length * 8;\n  bytes.push(0x80);\n  while (bytes.length % 64 !== 56) bytes.push(0);\n  for (let i = 7; i >= 0; i--) bytes.push(i > 3 ? 0 : (l >>> (i * 8)) & 0xff);\n  const r = (x, n) => (x >>> n) | (x << (32 - n));\n  for (let o = 0; o < bytes.length; o += 64) {\n    const w = new Array(64);\n    for (let i = 0; i < 16; i++) w[i] = (bytes[o+4*i] << 24) | (bytes[o+4*i+1] << 16) | (bytes[o+4*i+2] << 8) | bytes[o+4*i+3];\n    for (let i = 16; i < 64; i++) {\n      const s0 = r(w[i-15], 7) ^ r(w[i-15], 18) ^ (w[i-15] >>> 3);\n      const s1 = r(w[i-2], 17) ^ r(w[i-2], 19) ^ (w[i-2] >>> 10);\n      w[i] = (w[i-16] + s0 + w[i-7] + s1) | 0;\n    }\n    let [a, b, c, d, e, f, g, h] = H;\n    for (let i = 0; i < 64; i++) {\n      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;\n      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;\n      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;\n    }\n    H[0]=(H[0]+a)|0; H[1]=(H[1]+b)|0; H[2]=(H[2]+c)|0; H[3]=(H[3]+d)|0; H[4]=(H[4]+e)|0; H[5]=(H[5]+f)|0; H[6]=(H[6]+g)|0; H[7]=(H[7]+h)|0;\n  }\n  return H.map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');\n}\n// Huella SHA-256 de N8N_WEBHOOK_SECRET (el secret no se guarda en el flujo).\nconst HUELLA_SECRET = 'a4927c020d09404ad5e933c43dae205c88f2a3f8a74b3d88f807e9851fb5b9b3';\nconst autorizado = sha256Hex(String($json.headers?.['x-webhook-secret'] ?? '')) === HUELLA_SECRET;\nconst cuerpo = $json.body && typeof $json.body === 'object' ? $json.body : {};\nconst consulta = $json.query && typeof $json.query === 'object' ? $json.query : {};\nconst mesRecibido = cuerpo.mes ?? consulta.mes;\nconst mesTexto = typeof mesRecibido === 'string' ? mesRecibido.trim() : '';\nconst mes = /^\\d{4}-\\d{2}$/.test(mesTexto) ? mesTexto : null;\nconst recibida = cuerpo.opcion ?? consulta.opcion ?? 'todo';\nconst alias = { deudores: 'top_deudores', top: 'top_deudores', facturacion: 'facturado', pagos: 'pagado', pendientes: 'pendiente', cuotas: 'obligaciones', promesa: 'promesas' };\nlet opcion = typeof recibida === 'string' ? recibida.trim().toLowerCase() : 'todo';\nopcion = alias[opcion] || opcion;\nif (!['todo', 'facturado', 'pagado', 'pendiente', 'obligaciones', 'top_deudores', 'promesas'].includes(opcion)) opcion = 'todo';\nreturn [{ json: { mes, opcion, autorizado } }];"
+      },
+      "id": "e9452b67-5e11-4c35-b328-703a33b3824e",
+      "name": "Leer parámetros",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT reporte_cobranza(NULLIF($1, '')) AS reporte;",
+        "options": {
+          "queryReplacement": "={{ [$json.mes || ''] }}"
+        }
+      },
+      "id": "4fef32b2-2b47-4977-9704-3dc89d44c158",
+      "name": "Consultar reporte",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        660,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "ASh22nsxEYg1vdZY",
+          "name": "Supabase n8n_app"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "function sha256Hex(texto) {\n  const bytes = Array.from(unescape(encodeURIComponent(texto))).map(c => c.charCodeAt(0));\n  const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];\n  const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];\n  const l = bytes.length * 8;\n  bytes.push(0x80);\n  while (bytes.length % 64 !== 56) bytes.push(0);\n  for (let i = 7; i >= 0; i--) bytes.push(i > 3 ? 0 : (l >>> (i * 8)) & 0xff);\n  const r = (x, n) => (x >>> n) | (x << (32 - n));\n  for (let o = 0; o < bytes.length; o += 64) {\n    const w = new Array(64);\n    for (let i = 0; i < 16; i++) w[i] = (bytes[o+4*i] << 24) | (bytes[o+4*i+1] << 16) | (bytes[o+4*i+2] << 8) | bytes[o+4*i+3];\n    for (let i = 16; i < 64; i++) {\n      const s0 = r(w[i-15], 7) ^ r(w[i-15], 18) ^ (w[i-15] >>> 3);\n      const s1 = r(w[i-2], 17) ^ r(w[i-2], 19) ^ (w[i-2] >>> 10);\n      w[i] = (w[i-16] + s0 + w[i-7] + s1) | 0;\n    }\n    let [a, b, c, d, e, f, g, h] = H;\n    for (let i = 0; i < 64; i++) {\n      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;\n      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;\n      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;\n    }\n    H[0]=(H[0]+a)|0; H[1]=(H[1]+b)|0; H[2]=(H[2]+c)|0; H[3]=(H[3]+d)|0; H[4]=(H[4]+e)|0; H[5]=(H[5]+f)|0; H[6]=(H[6]+g)|0; H[7]=(H[7]+h)|0;\n  }\n  return H.map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');\n}\nconst institucion = $('Datos de la institución').first().json.institucion;\nlet reporte = $json.reporte;\nif (typeof reporte === 'string') reporte = JSON.parse(reporte);\nconst esc = v => String(v ?? '—').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst dinero = v => '$' + Number(v ?? 0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});\nconst numero = v => Number(v ?? 0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});\nconst ahora = new Date();\nconst partes = Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Guayaquil',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(ahora).filter(p => p.type !== 'literal').map(p => [p.type,p.value]));\nconst fecha = new Intl.DateTimeFormat('es-EC',{timeZone:'America/Guayaquil',dateStyle:'long',timeStyle:'short'}).format(ahora);\nconst fechaCompacta = partes.year + partes.month + partes.day;\nconst verificacion = sha256Hex(JSON.stringify(reporte)).slice(0,16);\nconst tabla = (titulos, filas, monetarias=[], total=null) => `<table><thead><tr>${titulos.map((t,i)=>`<th${monetarias.includes(i)?' class=\"numero\"':''}>${esc(t)}</th>`).join('')}</tr></thead><tbody>${filas.length ? filas.map(f=>`<tr>${f.map((v,i)=>`<td${monetarias.includes(i)?' class=\"numero\"':''}>${esc(v)}</td>`).join('')}</tr>`).join('') : `<tr><td colspan=\"${titulos.length}\">Sin registros</td></tr>`}</tbody>${total ? `<tfoot><tr>${total.map((v,i)=>`<td${monetarias.includes(i)?' class=\"numero\"':''}>${esc(v)}</td>`).join('')}</tr></tfoot>` : ''}</table>`;\nconst estilos = `@page{size:A4;margin:18mm 15mm 20mm 15mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#222;font-size:10pt;line-height:1.42}header{border-bottom:2px solid #18365b;padding-bottom:8px;margin-bottom:15px}.institucion{font-family:Georgia,serif;font-size:15pt;font-weight:bold;color:#18365b}.datos{font-size:8.5pt;color:#444}h1{font-family:Georgia,serif;text-align:center;font-size:14pt;color:#18365b;margin:17px 0}h2{font-size:11pt;color:#18365b;border-bottom:1px solid #aaa;padding-bottom:3px;margin-top:17px}h3{font-size:10pt;margin-bottom:3px}p{margin:5px 0}.metadatos{margin:10px 0}table{width:100%;border-collapse:collapse;margin:7px 0 12px;font-size:9pt}th,td{border:1px solid #aaa;padding:5px;vertical-align:top}th{background:#eceff2;text-align:left}thead{display:table-header-group}tfoot{font-weight:bold;background:#f4f4f4}.numero{text-align:right;white-space:nowrap}tr{break-inside:avoid;page-break-inside:avoid}section{break-inside:avoid;page-break-inside:avoid}.firmas{display:flex;gap:16px;margin-top:38px}.firma{flex:1;text-align:center;border-top:1px solid #333;padding-top:4px;font-size:8.5pt}.aviso{font-size:8.5pt}.verificacion{font-size:8pt;color:#444}`;\nconst cabecera = `<header><div class=\"institucion\">${esc(institucion.nombre)}</div><div class=\"datos\">RUC: ${esc(institucion.ruc)} · ${esc(institucion.direccion)}<br>Teléfono: ${esc(institucion.telefono)} · Correo: ${esc(institucion.correo)}</div></header>`;\nconst pie = folio => `<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\"></head><body style=\"font-family:Arial,sans-serif;font-size:8px;color:#444;width:100%;margin:0 15mm\"><div style=\"border-top:1px solid #aaa;padding-top:4px;display:flex;justify-content:space-between\"><span>${esc(folio)} · Uso interno y autorizado · Confidencial</span><span>Página <span class=\"pageNumber\"></span> de <span class=\"totalPages\"></span></span></div></body></html>`;\nconst binario = (html,footer,fileName) => [{json:{fileName},binary:{files:{data:Buffer.from(html,'utf8').toString('base64'),mimeType:'text/html',fileName:'index.html'},footer:{data:Buffer.from(footer,'utf8').toString('base64'),mimeType:'text/html',fileName:'footer.html'}}}];\nconst confidencial = 'Este documento contiene datos personales y es de uso interno y exclusivo de personas autorizadas. Su tratamiento debe observar la Ley Orgánica de Protección de Datos Personales del Ecuador (Registro Oficial, Quinto Suplemento n.º 459, 26 de mayo de 2021).';\nconst opcion = $('Leer parámetros').first().json.opcion;\nconst incluir = nombre => opcion === 'todo' || opcion === nombre;\nconst folio = `RGC-${reporte.mes.replace('-','')}-${ahora.getTime().toString(36).toUpperCase()}`;\nconst campos = [];\nif(incluir('facturado')) campos.push(['Total facturado',dinero(reporte.total_facturado)]);\nif(incluir('pagado')) campos.push(['Total pagado',dinero(reporte.total_pagado)]);\nif(incluir('pendiente')) campos.push(['Total pendiente',dinero(reporte.total_pendiente)]);\nif(incluir('obligaciones')) campos.push(['Obligaciones pendientes',reporte.numero_obligaciones]);\nlet secciones = '', n=0;\nif(campos.length) secciones += `<section><h2>${++n}. Resumen ejecutivo</h2>${tabla(['Concepto','Valor'],campos,[1])}</section>`;\nif(incluir('top_deudores')) {\n const filas=reporte.top_deudores.map(d=>[d.representante,d.estudiantes,d.cuotas,dinero(d.monto)]);\n const monto=reporte.top_deudores.reduce((s,d)=>s+Number(d.monto||0),0);\n secciones += `<section><h2>${++n}. Principales deudores</h2><p>Hasta cinco representantes con cuotas vencidas al momento de emisión.</p>${tabla(['Representante','Estudiantes','Cuotas','Monto'],filas,[3],['Total mostrado','','',dinero(monto)])}</section>`;\n}\nif(incluir('promesas')) {\n const p=reporte.promesas, filas=[['Cumplidas',p.cumplidas],['Pendientes',p.pendientes],['Vencidas',p.vencidas]];\n secciones += `<section><h2>${++n}. Promesas de pago</h2><p>Acumuladas de toda la institución.</p>${tabla(['Estado','Cantidad','Monto'],filas.map(([e,v])=>[e,v.cantidad,dinero(v.monto)]),[2],['Total',filas.reduce((s,[,v])=>s+Number(v.cantidad),0),dinero(filas.reduce((s,[,v])=>s+Number(v.monto),0))])}</section>`;\n}\nsecciones += `<section><h2>${++n}. Observaciones</h2><p>El porcentaje de cartera vencida institucional no está disponible: los datos identifican únicamente a los cinco principales deudores. Las cifras mensuales corresponden al período indicado; las promesas y el listado de deudores comprenden toda la institución.</p></section>`;\nsecciones += `<section><h2>${++n}. Base legal y confidencialidad</h2><p class=\"aviso\">${esc(confidencial)}</p><p class=\"verificacion\">Código de verificación: ${esc(verificacion)} (SHA-256 de los datos del reporte, primeros 16 caracteres).</p></section>`;\nconst firmas = `<div class=\"firmas\"><div class=\"firma\">Elaborado por<br>${esc(institucion.responsable)}</div><div class=\"firma\">Revisado y aprobado por<br>Autoridad institucional</div></div>`;\nconst html = `<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\"><title>Reporte general de cartera y cobranza</title><style>${estilos}</style></head><body>${cabecera}<h1>REPORTE GENERAL DE CARTERA Y COBRANZA</h1><div class=\"metadatos\"><p><strong>Folio:</strong> ${esc(folio)}</p><p><strong>Fecha y hora de emisión:</strong> ${esc(institucion.ciudad)}, ${esc(fecha)}</p><p><strong>Período:</strong> ${esc(reporte.mes)}</p></div>${secciones}${firmas}</body></html>`;\nreturn binario(html,pie(folio),`reporte-general-cobranza-${reporte.mes}.pdf`);"
+      },
+      "id": "fc9324ce-6afe-412b-b7d5-3a6710f29b38",
+      "name": "Generar documento",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "binary",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/pdf"
+              },
+              {
+                "name": "Content-Disposition",
+                "value": "=attachment; filename=\"{{ $('Generar documento').first().json.fileName }}\""
+              },
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Expose-Headers",
+                "value": "Content-Disposition"
+              }
+            ]
+          }
+        },
+        "responseDataSource": "set",
+        "inputFieldName": "data"
+      },
+      "id": "1a47cbb0-c042-40bb-90c1-412ae25ad98a",
+      "name": "Responder",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const institucion = { nombre: 'Unidad Educativa Colegio 360', ruc: '0000000000001', direccion: 'Quito, Ecuador (dato de ejemplo)', telefono: 'Teléfono por definir', correo: 'Correo por definir', responsable: 'Departamento Financiero', ciudad: 'Quito' };\nreturn [{json: {...$json, institucion}}];"
+      },
+      "id": "9ceb364a-49c7-46fa-9187-e117e670d7f6",
+      "name": "Datos de la institución",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://gotenberg.railway.internal:3000/forms/chromium/convert/html",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "files",
+              "inputDataFieldName": "files"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "files",
+              "inputDataFieldName": "footer"
+            },
+            {
+              "name": "paperWidth",
+              "value": "8.27"
+            },
+            {
+              "name": "paperHeight",
+              "value": "11.7"
+            },
+            {
+              "name": "marginTop",
+              "value": "0.7"
+            },
+            {
+              "name": "marginBottom",
+              "value": "0.8"
+            },
+            {
+              "name": "marginLeft",
+              "value": "0.6"
+            },
+            {
+              "name": "marginRight",
+              "value": "0.6"
+            },
+            {
+              "name": "printBackground",
+              "value": "true"
+            },
+            {
+              "name": "preferCssPageSize",
+              "value": "true"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "id": "81484e87-4a1d-493f-a136-d9177ae69336",
+      "name": "Convertir a PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "id": "fdd347cb-77c3-43f4-b9c5-043cc37e2e69",
+      "name": "¿Autorizado?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        550,
+        160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.autorizado }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "233601a3-e29d-4e41-a47f-c8be5fe26460",
+      "name": "No autorizado",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        770,
+        260
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"error\": \"No autorizado: X-Webhook-Secret inválido o ausente\"}",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Pedir reporte": {
+      "main": [
+        [
+          {
+            "node": "Datos de la institución",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar reporte": {
+      "main": [
+        [
+          {
+            "node": "Generar documento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Datos de la institución": {
+      "main": [
+        [
+          {
+            "node": "Leer parámetros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generar documento": {
+      "main": [
+        [
+          {
+            "node": "Convertir a PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convertir a PDF": {
+      "main": [
+        [
+          {
+            "node": "Responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer parámetros": {
+      "main": [
+        [
+          {
+            "node": "¿Autorizado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Autorizado?": {
+      "main": [
+        [
+          {
+            "node": "Consultar reporte",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No autorizado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Guayaquil"
+  }
+}
