@@ -1,0 +1,51 @@
+# --- Entorno y secretos ------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Dependencias ------------------------------------------------------------
+node_modules/
+.pnpm-store/
+.yarn/
+
+# --- Builds ------------------------------------------------------------------
+.next/
+dist/
+build/
+out/
+coverage/
+
+# --- Python ------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# --- n8n local ---------------------------------------------------------------
+.n8n/
+
+# --- Archivos locales y uploads ---------------------------------------------
+uploads/
+tmp/
+*.local
+
+# --- Logs --------------------------------------------------------------------
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# --- Sistema operativo / editores -------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+
+# --- Nota --------------------------------------------------------------------
+# data/ SÍ se versiona: el dataset es sintético y forma parte de la entrega.
+# data/_source/ conserva el ZIP original provisto por la organización.
