@@ -1,0 +1,78 @@
+{
+  "name": "06 · Radar de permanencia diario",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 5 * * *"
+            }
+          ]
+        }
+      },
+      "id": "62eb57ec-8797-44c4-8cec-2d3cb9f03f36",
+      "name": "Todos los días a las 05:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        260,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://radar-api:8001/api/v1/radar/calculate",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "ee608945-f087-4ec5-a97a-6befd6e6130f",
+      "name": "Calcular señales familiares",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        540,
+        180
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CONFIGURAR_CREDENCIAL__",
+          "name": "Radar API · Bearer interno"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Todos los días a las 05:00": {
+      "main": [
+        [
+          {
+            "node": "Calcular señales familiares",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Guayaquil"
+  },
+  "active": false,
+  "pinData": {}
+}

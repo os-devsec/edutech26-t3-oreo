@@ -135,6 +135,13 @@ El detalle completo —ERD, restricciones, vistas, fórmula de riesgo, flujos y 
 
 Resumen: 11 tablas (`representante`, `estudiante`, `pension`, `asistencia`, `nota`, `caso_permanencia`, `conversacion_cobranza`, `promesa_pago`, `propuesta_beca`, `notificacion`, `auditoria`) y 3 vistas de análisis.
 
+## Radar de Permanencia
+
+El MVP de seguimiento familiar usa una API FastAPI independiente, un panel React
+con TypeScript y las tablas escolares existentes de PostgreSQL. La guía de
+configuración, fórmula inicial y comandos está en
+[`src/api/radar_permanencia/README.md`](src/api/radar_permanencia/README.md).
+
 ## Cómo correrlo
 
 ### Requisitos
