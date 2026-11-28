@@ -69,27 +69,18 @@ Sin la URL, el endpoint responde `503` con un mensaje explícito. Con `N8N_WEBHO
 
 ### Workflow de n8n para reportes
 
-1. **Webhook** (POST). En “Response Mode” elige **Response Node** (necesario para responder el PDF).
-2. **Edit Fields / Code** para leer `tipo` y `representante_codigo` del body.
-3. **Switch** por `tipo`:
-   - `general`: consulta agregada de `caso_permanencia` + `promesa_pago` (conteos por nivel, monto pendiente, familias prioritarias).
-   - `individual`: filtra por `representante_codigo`, Une `representante`, `estudiante`, `pension`, `promesa_pago` y las vistas `v_tendencia_asistencia` / `v_tendencia_notas`.
-4. **Supabase / Postgres node** con un rol de **solo lectura**. Ejemplo para el individual:
+Ya está exportado en [`n8n/colegio/08_reporte_radar.json`](../n8n/colegio/08_reporte_radar.json):
 
-   ```sql
-   SELECT r.codigo, r.nombres, c.nivel_riesgo, c.puntaje_riesgo, c.factores,
-          c.cuotas_vencidas, c.monto_vencido
-   FROM caso_permanencia c
-   JOIN representante r ON r.codigo = c.representante_codigo
-   WHERE c.representante_codigo = '{{ $json.representante_codigo }}'
-   ORDER BY c.fecha_calculo DESC LIMIT 1;
-   ```
+1. **Webhook** `POST /webhook/reporte-radar`, con Header Auth (`X-Webhook-Secret`) y Response Mode **Response Node**.
+2. **Validar solicitud** (Code): revisa `tipo` y el formato de `representante_codigo`.
+3. **¿Individual?** (IF):
+   - `individual` → **Datos de la familia** (Postgres): caso vigente, deuda (`v_pagos_familia`), estudiantes con sus pensiones y promesas de ese `representante_codigo`. No trae el teléfono.
+   - `general` → **Datos generales** (Postgres): `v_dashboard_kpis`, casos por nivel y las 15 familias con mayor puntaje.
+4. **Armar HTML** (Code): plantilla del reporte con tablas y el aviso de que el puntaje no es una sanción.
+5. **HTML a PDF (Gotenberg)**: `POST /forms/chromium/convert/html` con el HTML como `files`.
+6. **Devolver PDF** (Respond to Webhook): binario con `Content-Type: application/pdf` y `Content-Disposition: attachment; filename="reporte-…pdf"`.
 
-5. **Generar PDF**: plantilla HTML + nodo de conversión (HTML/CSS a PDF, Puppeteer, pdf-lib o el proveedor que uses). Título, fecha, tabla de señales y desglose de puntaje.
-6. **Respond to Webhook**:
-   - Response Body: el binario del PDF (pestaña *Binary*).
-   - Content-Type: `application/pdf`.
-   - Header: `Content-Disposition: attachment; filename="reporte-REP-006-2026-11-28.pdf"`.
+Las consultas devuelven una sola columna `datos` (jsonb) y usan la credencial **Supabase n8n_app**.
 
 ### Por qué descarga en la máquina del usuario
 

@@ -1,30 +1,28 @@
 # Colegio 360 · Modo Retención
 
-> **Cobranza escolar que decide con contexto.** Radar de permanencia, negociación por WhatsApp y becas con ROI, para colegios pequeños que hoy operan con Excel y papel.
+> **Seguimiento de pensiones, cobranza por WhatsApp y reportes en un clic.** Para colegios pequeños que hoy cobran con Excel, llamadas y papel, y que no se enteran de que una familia está por irse hasta que ya se fue.
 
 ![Hackathon EduTech 2026](https://img.shields.io/badge/Hackathon-EduTech%202026-C7F464?style=flat-square)
 ![Equipo](https://img.shields.io/badge/Equipo-3%20%C2%B7%20Oreo-4FD1C5?style=flat-square)
 ![Licencia](https://img.shields.io/badge/Licencia-MIT-blue?style=flat-square)
 ![Datos](https://img.shields.io/badge/Datos-100%25%20sint%C3%A9ticos-orange?style=flat-square)
 
-**Colegio 360** es el nombre de trabajo de la solución del equipo **Oreo (Team 3)** para el Hackathon EduTech 2026. El prototipo usa exclusivamente el dataset sintético provisto por la organización.
-
-> **Estado del repositorio:** limpieza completada. Se eliminó el módulo de pasarela y los workflows anteriores; la implementación de Modo Retención (esquema, API y workflows 05–07) es el siguiente paso. Ver [Estado del proyecto](#estado-del-proyecto).
+**Colegio 360** es la solución del equipo **Oreo (Team 3)** para el Hackathon EduTech 2026. Une en un solo panel el estado de pago de cada familia, una cobranza automática y amable por WhatsApp, un radar que avisa qué familias necesitan atención y reportes PDF listos para dirección. Todo el prototipo usa el dataset sintético de la organización.
 
 ---
 
 ## Índice
 
-- [Problema](#problema)
-- [Insight](#insight)
-- [Usuario](#usuario)
-- [Solución](#solución)
-- [Diferencial](#diferencial)
-- [Flujo](#flujo)
+- [El problema](#el-problema)
+- [Qué hace Colegio 360](#qué-hace-colegio-360)
+- [Ahorro de tiempo para administración y cobranza](#ahorro-de-tiempo-para-administración-y-cobranza)
+- [Qué incluye y qué no](#qué-incluye-y-qué-no)
 - [Arquitectura](#arquitectura)
+- [Flujos principales](#flujos-principales)
 - [Modelo de datos](#modelo-de-datos)
 - [Cómo correrlo](#cómo-correrlo)
 - [Estructura del repositorio](#estructura-del-repositorio)
+- [Documentación](#documentación)
 - [Datos](#datos)
 - [Estado del proyecto](#estado-del-proyecto)
 - [Equipo](#equipo)
@@ -32,206 +30,281 @@
 
 ---
 
-## Problema
+## El problema
 
-Los colegios pequeños y medianos de la Sierra ecuatoriana cobran con una mezcla de Excel, WhatsApp y papel. El resultado no es solo mora: es **deserción silenciosa**.
+En los colegios pequeños y medianos de la Sierra ecuatoriana, cobrar las pensiones es trabajo manual:
 
-En el dataset (240 estudiantes, año lectivo 2025-2026):
+- **Seguimiento a ciegas.** El estado de pago vive en hojas de cálculo. Saber quién debe, cuánto y desde cuándo exige revisar familia por familia.
+- **Cobranza uno a uno.** Secretaría llama o escribe a cada representante, anota promesas en papel y no tiene forma fácil de saber si se cumplieron.
+- **Reportes que toman horas.** Cuando dirección pide un resumen de cartera o el caso de una familia, alguien tiene que juntar pagos, faltas y notas a mano.
+- **Señales que nadie cruza.** La familia que se atrasa en pagos suele ser la misma cuyo hijo empezó a faltar o a bajar notas. Esas señales están en sistemas distintos y la alerta llega tarde.
+
+En el dataset del hackathon (240 estudiantes, 204 familias, año lectivo 2025-2026):
 
 | Señal | Dato |
 | --- | ---: |
 | Pensiones del año | 2.400 |
 | Pensiones vencidas al corte | 74 |
 | Monto en mora | **USD 12.108** |
-| Familias en mora | **56 de 204 (27%)** |
-| Pagos después del día 10 | 83 de 1.126 (7,4%) |
-| Estudiantes con 2+ señales de riesgo (mora + faltas + notas) | **46** |
-| De esos, ya en mora | 23 |
+| Familias en mora | **56 de 204 (27 %)** |
+| Pagos después del día 10 | 83 de 1.126 (7,4 %) |
 
-El personal administrativo persigue cuotas una por una, descubre la mora tarde y no ve que la familia con problemas de pago también tiene un estudiante que dejó de asistir. Cuando reacciona, la familia ya se fue.
+**Job to be done de administración y cobranza:** *"Quiero saber en todo momento quién debe y por qué, que los recordatorios y acuerdos de pago ocurran solos, y tener el reporte listo cuando me lo piden, sin perseguir cuotas una por una."*
 
-**Costo del statu quo:** horas administrativas, cartera que no se recupera y alumnos que se pierden con dos o tres cuotas pendientes.
+## Qué hace Colegio 360
 
-## Insight
-
-El colegio no tiene un problema de cobranza. Tiene un problema de **decisiones**: a quién cobrarle, cómo, cuándo… y a quién **no** cobrarle para no perder al estudiante.
-
-Un alumno perdido cuesta unos **USD 1.850** al año. Una beca del 25% cuesta **USD 462**. La decisión correcta casi nunca es "insistir más".
-
-## Usuario
-
-| Prioridad | Usuario | Necesidad principal |
-| --- | --- | --- |
-| **Primario** | Administración y cobranzas del colegio | Priorizar casos, negociar sin llamar y saber a quién ofrecer una salida |
-| **Secundario** | Dirección | Decidir becas con evidencia y ver el impacto en cartera y retención |
-| **Terciario** | Familias | Pagar de forma viable y sentirse acompañadas, no perseguidas |
-
-**Job to be done:** *"Quiero que el colegio cobre solo lo que se puede cobrar y retenga a las familias que están a punto de irse, sin que nadie tenga que perseguir cuotas una por una."*
-
-## Solución
-
-Tres capas conectadas por **n8n**:
-
-| # | Capa | Qué hace | Automatización |
+| # | Módulo | Qué resuelve | Cómo funciona |
 | --- | --- | --- | --- |
-| 1 | **Radar de Permanencia** | Cruza mora, asistencia, notas y hermanos por familia; calcula un puntaje 0–100 y prioriza casos | Cron nocturno; sin intervención humana |
-| 2 | **Negociador de cobranza** | Ofrece por WhatsApp tres salidas: pagar hoy, fraccionar en 2 o prórroga de 5 días. Captura promesas y pausa recordatorios | Máquina de estados con reglas; escala a humano tras 2 incumplimientos |
-| 3 | **Reporte y Fondo de Permanencia** | Calcula ingreso en riesgo vs. costo de beca, redacta el diagnóstico y propone una salida | PDF bajo demanda; el humano aprueba la beca |
+| 1 | **Seguimiento de pagos y promesas** | Ver en un solo lugar qué se debe, qué se prometió pagar y qué se cumplió | Panel web con el libro de promesas: filtros por estado, familia y fechas, registro de abonos y edición con auditoría |
+| 2 | **Cobranza automática por WhatsApp** | Dejar de escribir y llamar a cada familia | n8n envía el recordatorio del mes y, si no se pagó, ofrece **pagar hoy, prórroga o fraccionar en dos**. La respuesta de la familia crea la promesa de pago sin intervención humana |
+| 3 | **Asistente por WhatsApp para familias** | Responder dudas de pago sin ocupar a secretaría | Chatbot con IA (Gemini) que responde solo con los datos de esa familia y entiende texto, botones y notas de voz |
+| 4 | **Radar de permanencia** | Detectar a tiempo las familias que necesitan una conversación | Cada noche cruza mora, asistencia, notas y hermanos y calcula un puntaje 0–100 por familia, con los factores que lo explican |
+| 5 | **Reportes PDF en un clic** | Entregar a dirección el estado general o el caso de una familia sin armarlo a mano | Botones **Generar reporte general** e **individual** en el panel. n8n consulta la base, arma el PDF y se descarga en la computadora de quien hizo clic |
+| 6 | **Asistente de datos (panel)** | Hacer preguntas sobre la cartera en lenguaje natural | Pestaña de chat en el panel conectada a un webhook de n8n (funciona en modo demo mientras no se configure) |
 
 ### Reglas que no se negocian
 
-- La IA **propone**; un humano aprueba cualquier beca o condonación.
-- Ningún mensaje sale sin consentimiento registrado.
-- Toda acción automática deja fila en `AUDITORIA`.
+- La IA **conversa y resume**; no decide. El puntaje del radar es una fórmula auditable, no una predicción.
+- Máximo **2 promesas por pensión**. Dos promesas incumplidas **escalan a una persona**.
+- Toda acción automática o manual deja una fila en `auditoria`.
+- El navegador nunca recibe secretos: los tokens viven en la API y en n8n.
 - Los datos de la demo son sintéticos. Nunca datos reales de menores.
 
-## Diferencial
+## Ahorro de tiempo para administración y cobranza
 
-1. **Cobranza con salida.** El mercado automatiza la insistencia; nosotros automatizamos la negociación con reglas y la alternativa social (plan, prórroga, beca).
-2. **Contexto cruzado.** Mora + asistencia + notas + hermanos en una sola decisión. La cartera y el bienestar dejan de ser dos mundos.
-3. **La beca como inversión.** Presupuesto asignado por ROI, con evidencia y aprobación humana.
-4. **La familia como unidad.** 36 familias tienen dos hijos; se negocia y se cobra por familia, no por cuota.
-5. **Auditable por diseño.** Cada decisión tiene regla, umbral, actor y fecha.
+| Tarea | Antes | Con Colegio 360 |
+| --- | --- | --- |
+| Saber quién debe y cuánto | Revisar la hoja de cálculo familia por familia | Panel con la cartera y el radar ordenados por prioridad |
+| Recordar el pago del mes | Llamadas y mensajes manuales | Recordatorio automático por WhatsApp los días 5, 10, 15, 20 y 25 |
+| Negociar un acuerdo | Conversación uno a uno y nota en papel | La familia elige una opción por WhatsApp y la promesa queda registrada |
+| Verificar si se cumplió la promesa | Revisar a mano en la fecha | Se marca cumplida o incumplida automáticamente cada día |
+| Decidir a quién llamar en persona | Intuición o cuando ya es tarde | Solo los casos escalados (2 incumplidas o aviso final) llegan a secretaría |
+| Responder "¿cuánto debo?" | Secretaría busca y contesta | El chatbot responde con los datos de esa familia |
+| Preparar un reporte para dirección | Juntar pagos, faltas y notas a mano | PDF general o por familia en un clic |
+| Justificar una decisión | Memoria de quien la tomó | Historial en `auditoria` con actor, fecha y detalle |
 
-## Flujo
+> El equipo todavía no midió el tiempo real ahorrado en un colegio. La tabla describe qué tareas pasan de manuales a automáticas en el prototipo.
 
-```text
-Cada noche
-  n8n 05 · Radar
-    └─► v_riesgo_permanencia ──► CASO_PERMANENCIA (puntaje, nivel, factores)
+## Qué incluye y qué no
 
-Cada mañana
-  n8n 06 · Negociador
-    ├─► Oferta por WhatsApp: pagar hoy | fraccionar en 2 | prórroga 5 días
-    ├─► Respuesta ──► PROMESA_PAGO
-    ├─► Promesa pendiente ──► recordatorios en pausa
-    └─► 2 incumplidas ──► escalado a secretaría
+**Incluye (implementado en este repositorio):**
 
-Bajo demanda
-  n8n 07 · Reporte y beca
-    ├─► Ingreso en riesgo vs. costo de beca
-    ├─► PDF con diagnóstico y salida sugerida
-    └─► Aprobación humana ──► beca aplicada ──► pensiones futuras recalculadas
-```
+- Esquema PostgreSQL/Supabase con tablas, vistas y funciones de cobranza (`supabase/colegio/`).
+- API FastAPI única (`src/main.py`) con los módulos de cobranza, pensiones, notificaciones, radar de permanencia y reportes.
+- Panel web React + TypeScript (`src/web/`) con tres pestañas: **Promesas**, **Radar de permanencia** y **Asistente de datos**.
+- Workflows de n8n: radar diario, cobranza programada, chatbot de WhatsApp y reporte PDF (`n8n/`).
+- Guía de despliegue en AWS (`docs/aws-deploy.md`).
+
+**No incluye:**
+
+- **Cobro con tarjeta o pasarela de pagos.** Los pagos se registran en el colegio (secretaría o transferencia); el sistema no mueve dinero.
+- **Matrícula digital ni contratos.** La solución trabaja solo con pensiones.
+- **Becas automáticas.** La tabla `propuesta_beca` existe, pero ningún flujo propone ni aplica becas todavía.
+- **Predicción de deserción con machine learning.** El dataset no tiene etiqueta de retiro; el radar es un puntaje explicable por reglas.
+- **Inicio de sesión y roles.** El panel de la demo está abierto a propósito; es lo primero que hay que agregar antes de usar datos reales.
 
 ## Arquitectura
 
-**Componentes:**
+```mermaid
+flowchart TB
+    ADM["Administración y cobranza"]
+    FAM["Familias"]
 
-- **API FastAPI** (`src/`): reglas de negocio, persistencia y generación de PDF.
-- **PostgreSQL / Supabase**: modelo de datos y vistas de riesgo.
-- **n8n**: radar nocturno, negociador de WhatsApp y reporte bajo demanda.
-- **WhatsApp Cloud API**: canal con las familias (mock en `DEMO_MODE`).
-- **LLM**: clasifica la intención de la respuesta y redacta el diagnóstico del reporte. Nunca decide.
-- **reportlab**: PDF del reporte de permanencia.
+    WEB["Panel web<br/>Promesas · Radar · Reportes · Asistente"]
+    WA["WhatsApp · WaFloW"]
 
-**Ya no forma parte de la solución:** pasarela de pagos, cobro automático con tarjeta, matrícula digital, contratos y chatbot de padres. Esos módulos se eliminaron junto con sus workflows.
+    API["API FastAPI<br/>cobranza · radar · reportes"]
+    N8N["n8n<br/>radar diario · cobranza · chatbot · reporte PDF"]
 
-> El diagrama de arquitectura (`docs/arquitectura.png`) y el pitch (`docs/pitch.pdf`) corresponden a la versión anterior y deben regenerarse.
+    DB[("Supabase · PostgreSQL<br/>pensiones, casos, promesas, auditoría")]
+    EXT["Gemini (chatbot) · Gotenberg (PDF)"]
+
+    ADM --> WEB
+    FAM <--> WA
+    WEB --> API
+    WA <--> N8N
+    API <-->|"radar y reportes"| N8N
+    API --> DB
+    N8N --> DB
+    N8N --> EXT
+```
+
+El diagrama detallado, con cada módulo de la API y cada workflow, está en [`docs/flujos.md`](docs/flujos.md#1-arquitectura).
+
+| Componente | Responsabilidad |
+| --- | --- |
+| **Panel web** (`src/web`) | Pantallas para administración: libro de promesas, radar por familia, botones de reporte y chat de datos. No guarda secretos. |
+| **API FastAPI** (`src`) | Lectura y edición para el panel, cálculo del radar, generación de reportes vía n8n y auditoría. Una sola app monta todos los módulos. |
+| **Supabase / PostgreSQL** | Fuente de verdad: pensiones, casos, conversaciones, promesas, notificaciones y auditoría. Las reglas de cobranza viven en funciones SQL (`05_cobranza_funciones.sql`). |
+| **n8n** | Orquesta lo programado y lo conversacional: radar diario, recordatorios, chatbot y PDF. Entra a la base con el rol `n8n_app` de permisos mínimos. |
+| **WaFloW (WhatsApp)** | Canal con las familias: mensajes, botones y notas de voz. |
+| **Gemini** | Responde preguntas de la familia en el chatbot y transcribe audios. No decide promesas ni montos. |
+| **Gotenberg** | Convierte el HTML del reporte en PDF. |
+
+## Flujos principales
+
+### Un mes de cobranza
+
+```mermaid
+flowchart LR
+    D5["Día 5<br/>Recordatorio:<br/>vence el 10"] --> D10{"Día 10<br/>¿Pagó?"}
+    D10 -->|"sí"| OK["Pensión pagada"]
+    D10 -->|"no"| OF["Oferta por WhatsApp<br/>1 · pagar hoy<br/>2 · prórroga al 15<br/>3 · 50 % al 15 + 50 % al 20"]
+    OF --> PR["Promesa(s) de pago<br/>registradas"]
+    PR --> D15["Día 15<br/>Vence hoy tu compromiso"]
+    D15 --> D20["Día 20<br/>Recuerda pagar<br/>(2.ª cuota)"]
+    D20 --> D25["Día 25<br/>Aviso final"]
+    D25 --> ESC["Escala a secretaría"]
+    PR -.->|"2 incumplidas"| ESC
+```
+
+Cada día, antes de enviar mensajes, la función `cobranza_del_dia` marca como **cumplidas** o **incumplidas** las promesas vencidas y escala las familias con dos incumplidas.
+
+### Reporte PDF en un clic
+
+```mermaid
+sequenceDiagram
+    actor A as Administración
+    participant W as Panel web
+    participant API as API FastAPI
+    participant N as n8n · 08
+    participant DB as Supabase
+    participant G as Gotenberg
+
+    A->>W: Clic en "Generar reporte"
+    W->>API: POST /api/reportes {tipo, representante_codigo?}
+    API->>API: Valida y verifica que la familia exista
+    API->>N: POST webhook + X-Webhook-Secret
+    N->>DB: Consulta general o de la familia
+    DB-->>N: datos (jsonb)
+    N->>G: HTML del reporte
+    G-->>N: PDF
+    N-->>API: application/pdf
+    API->>DB: auditoria · reporte_generado
+    API-->>W: PDF (attachment)
+    W-->>A: Se descarga el archivo
+```
+
+Los diagramas de todos los flujos (radar nocturno, cobranza, chatbot, promesas, reportes y asistente de datos) están en [`docs/flujos.md`](docs/flujos.md).
 
 ## Modelo de datos
 
-El detalle completo —ERD, restricciones, vistas, fórmula de riesgo, flujos y catálogo de auditoría— está en [`docs/modelo-datos.md`](docs/modelo-datos.md).
+```mermaid
+erDiagram
+    REPRESENTANTE ||--o{ ESTUDIANTE : "responde por"
+    ESTUDIANTE ||--o{ PENSION : tiene
+    ESTUDIANTE ||--o{ ASISTENCIA : registra
+    ESTUDIANTE ||--o{ NOTA : obtiene
+    REPRESENTANTE ||--o{ CASO_PERMANENCIA : "un caso por familia"
+    CASO_PERMANENCIA ||--o{ CONVERSACION_COBRANZA : contiene
+    CONVERSACION_COBRANZA ||--o{ PROMESA_PAGO : genera
+    PENSION ||--o{ PROMESA_PAGO : cubre
+    REPRESENTANTE ||--o{ NOTIFICACION : recibe
+    CASO_PERMANENCIA ||--o{ PROPUESTA_BECA : "propone (futuro)"
+```
 
-Resumen: 11 tablas (`representante`, `estudiante`, `pension`, `asistencia`, `nota`, `caso_permanencia`, `conversacion_cobranza`, `promesa_pago`, `propuesta_beca`, `notificacion`, `auditoria`) y 3 vistas de análisis.
-
-## Radar de Permanencia
-
-El MVP de seguimiento familiar usa una API FastAPI independiente, un panel React
-con TypeScript y las tablas escolares existentes de PostgreSQL. La guía de
-configuración, fórmula inicial y comandos está en
-[`src/api/radar_permanencia/README.md`](src/api/radar_permanencia/README.md).
+La familia (representante) es la unidad de decisión: los casos, la cobranza y los reportes se agrupan por familia, no por cuota. ERD completo, columnas, restricciones, vistas, funciones y catálogo de auditoría: [`docs/modelo-datos.md`](docs/modelo-datos.md).
 
 ## Cómo correrlo
 
 ### Requisitos
 
-- Python 3.11+
-- PostgreSQL 14+ (local o Supabase)
-- n8n (`npx n8n` o Docker) para los workflows
-- Credenciales de WhatsApp Cloud API y un proveedor de LLM (opcionales con `DEMO_MODE=true`)
+- Python 3.11+ y Node.js 20+
+- Un proyecto de Supabase (o PostgreSQL 14+)
+- n8n (self-hosted o Railway) para los workflows
+- Opcional para la demo completa: cuenta de WaFloW (WhatsApp), API key de Gemini y un contenedor Gotenberg
 
-### 1. Variables de entorno
+### 1. Base de datos
 
-```bash
-cp .env.example .env
-```
+En el SQL Editor de Supabase, ejecuta en orden los scripts de [`supabase/colegio/`](supabase/colegio), desde el `03`:
 
-Completa `DATABASE_URL` y `INTERNAL_API_TOKEN`. Para la demo sin credenciales externas, deja `DEMO_MODE=true`.
+| Script | Qué hace |
+| --- | --- |
+| `03_permanencia.sql` | Modelo de Modo Retención: tablas, vistas del radar y seguridad (rol `n8n_app`, RLS). **Reemplaza** el esquema anterior de `01`/`02` |
+| `04_carga_permanencia.sql` | Carga los CSV del dataset desde el repositorio público |
+| `05_cobranza_funciones.sql` | Reglas de la cobranza por WhatsApp |
+| `06_ficha_familia_y_seguridad.sql` | Ficha familiar para el chatbot |
+| `07_familia_demo.sql` | Familia de demostración (`REP-900`); cambia el teléfono por el que recibirá los mensajes |
 
-### 2. Verificar el dataset
+`01_esquema.sql` y `02_carga_datos.sql` son el esquema de la versión anterior (con matrícula y pasarela); se conservan como referencia.
 
-```bash
-python - <<'PY'
-import csv
-from pathlib import Path
-
-for path in sorted(Path("data").glob("*.csv")):
-    with path.open(encoding="utf-8") as f:
-        rows = sum(1 for _ in f) - 1
-    print(f"{path.name:20} {rows:>6} filas")
-PY
-```
-
-En PowerShell:
-
-```powershell
-Get-ChildItem data\*.csv | ForEach-Object {
-  $rows = (Get-Content $_.FullName | Measure-Object -Line).Lines - 1
-  "{0,-20} {1,6} filas" -f $_.Name, $rows
-}
-```
-
-Salida esperada: 240 estudiantes, 18.480 asistencias, 10.080 notas, 2.400 pensiones, 420 bloques de horario y 14 docentes.
-
-### 3. Base de datos
-
-El esquema nuevo todavía no está escrito. Cuando exista:
+Luego aplica la migración de la API y, si quieres, los casos de demo:
 
 ```bash
-psql -d colegio -v ON_ERROR_STOP=1 -f src/db/01_esquema.sql
+cd src
+python -m shared.db.migrate
+python -m shared.db.seed_demo
 ```
 
-### 4. API
+### 2. API
 
 ```bash
 cd src
 python -m venv .venv
 .venv\Scripts\activate        # Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
+cp .env.example .env          # completa DATABASE_URL, INTERNAL_API_TOKEN y N8N_*
 uvicorn main:app --reload --port 8000
 ```
 
-Hoy solo responde `GET /health`; el módulo `permanencia` está pendiente.
+Documentación interactiva en <http://localhost:8000/docs>. Salud: `/health`; base lista: `/ready`.
 
-### 5. n8n
+### 3. Panel web
 
-Importa los workflows 05–07 cuando estén exportados en `n8n/`. El contrato de datos y las variables están en [`n8n/README.md`](n8n/README.md).
+```bash
+cd src/web
+npm install
+npm run dev
+```
+
+Abre <http://localhost:5173>. `VITE_API_URL` apunta a la API (por defecto `http://localhost:8000`).
+
+### 4. n8n
+
+Importa los workflows de [`n8n/`](n8n) y configura las credenciales (Supabase `n8n_app`, WaFloW, Gemini y el Header Auth del reporte). Pasos y variables en [`n8n/README.md`](n8n/README.md).
+
+### Despliegue
+
+Guía paso a paso para EC2 (API), S3 + CloudFront (panel) y n8n: [`docs/aws-deploy.md`](docs/aws-deploy.md).
 
 ## Estructura del repositorio
 
 ```text
 .
-├── README.md              # problema, solución, arquitectura y estado
-├── PRIOR_WORK.md          # lo que no se escribió en el evento
-├── AI_USAGE.md            # herramientas de IA y para qué se usaron
-├── LICENSE                # MIT
-├── .env.example           # variables necesarias, sin valores reales
+├── README.md                 # este documento
+├── PRIOR_WORK.md             # trabajo previo y de terceros
+├── AI_USAGE.md               # uso de IA en el desarrollo y en el producto
+├── compose.radar.yml         # API + panel (+ n8n opcional) en contenedores
 ├── docs/
-│   ├── modelo-datos.md    # ERD, reglas, vistas y flujos
-│   ├── arquitectura.png   # (versión anterior; regenerar)
-│   └── pitch.pdf          # (versión anterior; regenerar)
-├── n8n/
-│   └── README.md          # workflows 05–07 y contrato de datos
-├── data/                  # dataset sintético, sin modificar
+│   ├── flujos.md             # diagramas de todos los flujos
+│   ├── modelo-datos.md       # ERD, reglas, vistas y auditoría
+│   ├── n8n-reportes-y-chat.md# cableado de reportes PDF y asistente de datos
+│   └── aws-deploy.md         # despliegue
+├── supabase/colegio/         # scripts SQL en orden de ejecución
+├── n8n/                      # workflows exportados y su guía
+├── data/                     # dataset sintético, sin modificar
 └── src/
-    ├── main.py            # app FastAPI única
-    ├── api/               # módulos (permanencia: pendiente)
-    ├── integrations/      # WhatsApp, LLM, PDF (pendiente)
-    ├── shared/            # config, BD, errores, seguridad
-    ├── db/                # esquema SQL (pendiente)
-    └── tests/
+    ├── main.py               # app FastAPI única
+    ├── api/                  # cobranza, pensiones, notificaciones, radar_permanencia, reportes
+    ├── integrations/         # cliente de webhooks de n8n
+    ├── shared/               # config, BD, modelos, seguridad, auditoría y migraciones
+    ├── docs/                 # contratos técnicos (radar y cobranza)
+    ├── tests/
+    └── web/                  # panel React + TypeScript
 ```
+
+## Documentación
+
+| Documento | Para qué sirve |
+| --- | --- |
+| [`docs/flujos.md`](docs/flujos.md) | Diagramas de arquitectura y de cada flujo |
+| [`docs/modelo-datos.md`](docs/modelo-datos.md) | Modelo de datos, reglas y auditoría |
+| [`n8n/README.md`](n8n/README.md) | Workflows, credenciales y cómo importarlos |
+| [`docs/n8n-reportes-y-chat.md`](docs/n8n-reportes-y-chat.md) | Detalle técnico de los botones de reporte y del asistente de datos |
+| [`src/API.md`](src/API.md) | Endpoints de la API |
+| [`src/docs/radar-permanencia.md`](src/docs/radar-permanencia.md) | Fórmula del radar y contrato del reporte PDF |
+| [`src/docs/n8n-cobranza.md`](src/docs/n8n-cobranza.md) | Contrato inicial de cobranza y promesas (las reglas vigentes están en `supabase/colegio/05_cobranza_funciones.sql`) |
+| [`docs/aws-deploy.md`](docs/aws-deploy.md) | Despliegue en AWS |
 
 ## Datos
 
@@ -245,15 +318,16 @@ Importa los workflows 05–07 cuando estén exportados en `n8n/`. El contrato de
 
 | Entregable | Estado |
 | --- | --- |
-| Dataset sintético en `data/` | ✅ Listo |
-| Documentación actualizada a Modo Retención | ✅ Listo |
-| Modelo de datos documentado (`docs/modelo-datos.md`) | ✅ Listo |
-| Limpieza del módulo de pasarela y workflows viejos | ✅ Hecho |
-| Esquema SQL nuevo (`src/db/01_esquema.sql`) | ⏳ Pendiente |
-| API `permanencia` (radar, cobranza, becas) | ⏳ Pendiente |
-| Workflows n8n 05–07 | ⏳ Pendiente |
-| Dashboard administrativo | ⏳ Pendiente |
-| Diagrama de arquitectura y pitch | ⏳ Regenerar |
+| Esquema Supabase, vistas y funciones de cobranza | ✅ Listo |
+| API FastAPI (cobranza, pensiones, notificaciones, radar, reportes) | ✅ Listo |
+| Panel web: promesas, radar y asistente de datos | ✅ Listo |
+| Workflow 06 · Radar diario | ✅ Listo |
+| Workflows 06 · Chatbot y 07 · Cobranza programada | ✅ En producción (n8n en Railway) |
+| Workflow 08 · Reporte PDF | ✅ Listo para importar (requiere Gotenberg) |
+| Workflow del asistente de datos del panel | ⏳ Por configurar (el panel funciona en modo demo) |
+| Becas y fondo de permanencia | ⏳ Fuera del alcance actual |
+| Login y roles | ⏳ Pendiente antes de usar datos reales |
+| Diagrama de arquitectura (`docs/arquitectura.png`) y pitch (`docs/pitch.pdf`) | ⏳ Corresponden a la versión anterior; el diagrama vigente está en este README |
 
 ## Equipo
 
@@ -272,4 +346,4 @@ Importa los workflows 05–07 cuando estén exportados en `n8n/`. El contrato de
 
 Este proyecto está bajo la licencia **MIT**. Ver [`LICENSE`](LICENSE).
 
-El dataset sintético se distribuye bajo **CC0** según lo indicado por la organización. Las marcas y servicios de terceros (n8n, WhatsApp, Supabase, proveedores de LLM) pertenecen a sus respectivos dueños.
+El dataset sintético se distribuye bajo **CC0** según lo indicado por la organización. Las marcas y servicios de terceros (n8n, WhatsApp, WaFloW, Supabase, Google Gemini, Gotenberg) pertenecen a sus respectivos dueños.

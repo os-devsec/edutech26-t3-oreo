@@ -121,12 +121,12 @@ No se implementó un motor de dunning completo ni se copiaron flujos propietario
 
 | Entregable | Estado | Autor(es) | Notas |
 | --- | --- | --- | --- |
-| Definición del problema y usuario | _Completar_ | _Equipo_ | — |
-| Radar de permanencia (diseño) | _Completar_ | _Equipo_ | `docs/modelo-datos.md` |
-| Negociador de cobranza (diseño) | _Completar_ | _Equipo_ | Workflow `06` pendiente |
-| Reporte y propuesta de beca (diseño) | _Completar_ | _Equipo_ | Workflow `07` pendiente |
-| API `permanencia` | _Completar_ | _Equipo_ | Código en `src/` |
-| Dashboard | _Completar_ | _Equipo_ | Pendiente |
+| Definición del problema y usuario | _Completar_ | _Equipo_ | `README.md` |
+| Esquema Supabase y funciones de cobranza | _Completar_ | _Equipo_ | `supabase/colegio/` |
+| Radar de permanencia | _Completar_ | _Equipo_ | API `radar_permanencia` + workflow `06_radar_permanencia_diario` |
+| Cobranza programada y chatbot de WhatsApp | _Completar_ | _Equipo_ | Workflows `colegio/06` y `colegio/07` |
+| Reportes PDF | _Completar_ | _Equipo_ | API `reportes` + workflow `colegio/08` |
+| Panel web (promesas, radar, asistente de datos) | _Completar_ | _Equipo_ | `src/web/` |
 | Pitch y demo | _Completar_ | _Equipo_ | `docs/pitch.pdf` (regenerar) |
 
 > **Cómo completar:** reemplaza `_Completar_` con el estado real (hecho, prototipo, pendiente) y los nombres del equipo. Si una funcionalidad se construyó antes del evento, muévela a la sección 5.

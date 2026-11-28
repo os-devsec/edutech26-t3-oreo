@@ -2,6 +2,8 @@
 
 n8n escribe directamente en Supabase. Este documento deja las consultas y reglas mínimas para que el workflow de cobranza sea consistente con la API y el front.
 
+> **Versión implementada:** las reglas que corren hoy están en las funciones de `supabase/colegio/05_cobranza_funciones.sql` (`cobranza_del_dia`, `cobranza_registrar_opcion`) y difieren de este contrato inicial en las fechas: la prórroga vence el **día 15** y el fraccionamiento es **50 % al 15 y 50 % al 20**, con mensajes los días 5, 10, 15, 20 y 25. Este documento se conserva como referencia de las consultas; para el comportamiento real, manda el SQL. Resumen y diagramas en [`docs/flujos.md`](../../docs/flujos.md#3-cobranza-programada-por-whatsapp).
+
 ## 1. Reglas
 
 - Una conversación de cobranza se abre por una pensión vencida y un caso de permanencia.

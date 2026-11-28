@@ -1,8 +1,8 @@
 # Modelo de datos · Modo Retención
 
-> **Estado:** documento de diseño. El esquema SQL (`src/db/01_esquema.sql`) se escribirá en el siguiente paso. Este archivo es la fuente de verdad del modelo mientras tanto.
+> **Fuente de verdad:** `supabase/colegio/03_permanencia.sql` (tablas, vistas y seguridad), `05_cobranza_funciones.sql` y `06_ficha_familia_y_seguridad.sql` (funciones), más la migración de la API `src/shared/db/migrations/001_cobranza.sql`. Si este documento y el SQL no coinciden, manda el SQL.
 
-El modelo gira alrededor de una idea: **la familia es la unidad de decisión, no la cuota**. Por eso `CASO_PERMANENCIA` cuelga de `REPRESENTANTE` y no de `PENSION`.
+El modelo gira alrededor de una idea: **la familia es la unidad de decisión, no la cuota**. Por eso `caso_permanencia`, las notificaciones y los reportes cuelgan del `representante`, mientras que las promesas se amarran a la `pension` concreta que cubren.
 
 ---
 
@@ -16,12 +16,14 @@ erDiagram
   ESTUDIANTE ||--o{ NOTA : obtiene
   REPRESENTANTE ||--o{ CASO_PERMANENCIA : "por familia"
   CASO_PERMANENCIA ||--o{ CONVERSACION_COBRANZA : contiene
+  PENSION ||--o{ CONVERSACION_COBRANZA : "se oferta sobre"
   CONVERSACION_COBRANZA ||--o{ PROMESA_PAGO : genera
   PENSION ||--o{ PROMESA_PAGO : cubre
-  CASO_PERMANENCIA ||--o{ PROPUESTA_BECA : propone
-  ESTUDIANTE ||--o{ PROPUESTA_BECA : beneficia
   REPRESENTANTE ||--o{ NOTIFICACION : recibe
-  CASO_PERMANENCIA ||--o{ NOTIFICACION : origina
+  CASO_PERMANENCIA |o--o{ NOTIFICACION : origina
+  PENSION |o--o{ NOTIFICACION : recuerda
+  CASO_PERMANENCIA ||--o{ PROPUESTA_BECA : "propone (futuro)"
+  ESTUDIANTE ||--o{ PROPUESTA_BECA : beneficia
 
   REPRESENTANTE {
     varchar codigo PK
@@ -32,6 +34,7 @@ erDiagram
   ESTUDIANTE {
     varchar codigo PK
     varchar representante_codigo FK
+    varchar nombre
     varchar curso
     char paralelo
     smallint beca_porcentaje
@@ -43,7 +46,7 @@ erDiagram
   PENSION {
     bigint id PK
     varchar estudiante_codigo FK
-    char mes
+    char mes "AAAA-MM"
     numeric valor
     date fecha_vencimiento
     varchar estado "pagado|vencido|por_vencer"
@@ -52,7 +55,7 @@ erDiagram
   ASISTENCIA {
     varchar estudiante_codigo FK
     date fecha
-    varchar estado
+    varchar estado "presente|ausente|atrasado|justificado"
   }
   NOTA {
     varchar estudiante_codigo FK
@@ -66,7 +69,7 @@ erDiagram
     bigint id PK
     varchar representante_codigo FK
     date fecha_calculo
-    numeric puntaje_riesgo
+    numeric puntaje_riesgo "0-100"
     varchar nivel "bajo|medio|alto"
     jsonb factores
     varchar estado "abierto|en_gestion|cerrado"
@@ -75,7 +78,8 @@ erDiagram
   CONVERSACION_COBRANZA {
     bigint id PK
     bigint caso_id FK
-    varchar canal
+    bigint pension_id FK
+    varchar canal "whatsapp|correo|telefono|presencial"
     timestamptz inicio
     varchar estado
     text resumen_ia
@@ -86,8 +90,21 @@ erDiagram
     bigint conversacion_id FK
     bigint pension_id FK
     numeric monto
+    numeric monto_abonado
     date fecha_compromiso
+    date fecha_abono
     varchar estado "pendiente|cumplida|incumplida"
+    timestamptz actualizado_en
+  }
+  NOTIFICACION {
+    bigint id PK
+    varchar representante_codigo FK
+    bigint caso_id FK "opcional"
+    bigint pension_id FK "opcional"
+    varchar canal "whatsapp|correo"
+    varchar plantilla
+    varchar estado "pendiente|enviado|fallido"
+    timestamptz enviado_en
   }
   PROPUESTA_BECA {
     bigint id PK
@@ -97,15 +114,6 @@ erDiagram
     smallint meses
     varchar estado "propuesta|aprobada|rechazada"
     varchar aprobado_por
-  }
-  NOTIFICACION {
-    bigint id PK
-    varchar representante_codigo FK
-    bigint caso_id FK
-    varchar canal
-    varchar plantilla
-    varchar estado
-    timestamptz enviado_en
   }
   AUDITORIA {
     bigint id PK
@@ -118,78 +126,90 @@ erDiagram
   }
 ```
 
+| Tabla | Para qué sirve | Quién escribe |
+| --- | --- | --- |
+| `representante`, `estudiante` | La familia y sus hijos | Carga inicial (`04_carga_permanencia.sql`) |
+| `pension` | Cuota mensual por estudiante, con su estado de pago | Carga inicial; las funciones de cobranza la marcan como pagada |
+| `asistencia`, `nota` | Señales escolares que usa el radar | Carga inicial |
+| `caso_permanencia` | Puntaje y nivel de riesgo por familia, con los factores que lo explican | API (`POST /api/v1/radar/calculate`) y cambios de seguimiento desde el panel |
+| `conversacion_cobranza` | Cada negociación de cobranza, su canal y si se escaló a una persona | Funciones de cobranza (n8n) |
+| `promesa_pago` | Lo que la familia se comprometió a pagar, cuándo y cuánto abonó | Funciones de cobranza (n8n) y edición desde el panel |
+| `notificacion` | Cada mensaje enviado o por enviar | `cobranza_del_dia` y `POST /api/notificaciones` |
+| `propuesta_beca` | Reservada para becas de permanencia | Ningún flujo todavía |
+| `auditoria` | Rastro de toda acción automática o manual | API, funciones SQL y n8n |
+
 ---
 
 ## 2. Reglas de integridad
 
 | Tabla | Restricción |
 | --- | --- |
-| `pension` | `UNIQUE (estudiante_codigo, mes)`; `CHECK (estado <> 'pagado' OR fecha_pago IS NOT NULL)` |
-| `caso_permanencia` | `CHECK (puntaje_riesgo BETWEEN 0 AND 100)`; índice único parcial `(representante_codigo) WHERE estado <> 'cerrado'` → **un caso activo por familia** |
-| `conversacion_cobranza` | `estado IN ('abierta','esperando_respuesta','con_promesa','escalada','cerrada')` |
-| `promesa_pago` | `monto > 0`; `estado IN ('pendiente','cumplida','incumplida')` |
-| `propuesta_beca` | `porcentaje IN (10,25,50)`; `meses BETWEEN 1 AND 10`; `CHECK (estado <> 'aprobada' OR aprobado_por IS NOT NULL)` |
-| `notificacion` | `caso_id NOT NULL` (toda notificación nace de un caso) |
+| `estudiante` | `beca_porcentaje BETWEEN 0 AND 100`; `estado IN ('activo','retirado')` |
+| `pension` | `UNIQUE (estudiante_codigo, mes)`; `valor >= 0`; `estado IN ('pagado','vencido','por_vencer')` |
+| `asistencia` | `UNIQUE (estudiante_codigo, fecha)` |
+| `nota` | `nota BETWEEN 0 AND 10`; un registro por estudiante, año, quimestre, parcial y materia |
+| `caso_permanencia` | `puntaje_riesgo BETWEEN 0 AND 100`; `nivel IN ('bajo','medio','alto')`; `estado IN ('abierto','en_gestion','cerrado')` |
+| `promesa_pago` | `monto > 0`; `0 <= monto_abonado <= monto`; `estado IN ('pendiente','cumplida','incumplida')` |
+| `notificacion` | `canal IN ('whatsapp','correo')`; `estado IN ('pendiente','enviado','fallido')` |
+| `propuesta_beca` | `porcentaje BETWEEN 1 AND 100`; `meses > 0`; `estado IN ('propuesta','aprobada','rechazada')` |
 | `auditoria` | `actor IN ('ia','usuario','n8n')` |
 
+Reglas de negocio que aplican las funciones de cobranza (no son `CHECK`):
+
+- Máximo **2 promesas por pensión**.
+- Una promesa vencida pasa a `cumplida` si el abono cubre el monto o la pensión ya está pagada; si no, a `incumplida`.
+- **2 promesas incumplidas** en la familia → `conversacion_cobranza.escalado_humano = true` y `estado = 'escalada'`.
+
 ---
 
-## 3. Vistas
+## 3. Vistas y funciones
 
-| Vista | Qué entrega |
-| --- | --- |
-| `v_mora_por_familia` | Cuotas vencidas, meses y monto por `representante_codigo` |
-| `v_alerta_temprana` | Estudiantes con ≥10% de faltas y promedio < 7,5 |
-| `v_riesgo_permanencia` | Una fila por familia con `puntaje_riesgo`, `nivel` y `factores` (jsonb) listos para el radar |
+### Vistas
 
-### Fórmula del puntaje (0–100)
+| Vista | Qué entrega | Quién la usa |
+| --- | --- | --- |
+| `v_pagos_familia` | Cuotas vencidas, monto vencido, meses vencidos, pagos tardíos y días promedio de atraso por familia | Reporte individual |
+| `v_tendencia_asistencia` | Faltas del último mes con datos vs. el mes anterior, por estudiante | Radar |
+| `v_tendencia_notas` | Promedio del último parcial vs. el anterior, por estudiante | Radar |
+| `v_riesgo_permanencia` | Puntaje, nivel y factores por familia calculados en SQL | Referencia del radar |
+| `v_promesas_por_revisar` | Promesas que requieren revisión | Seguimiento |
+| `v_promesas_detalle` | Una fila por promesa con familia, estudiante, pensión, caso y conversación | Panel (libro de promesas) |
+| `v_dashboard_casos` | Caso vigente por familia con hijos, conversación y conteo de promesas | Reporte general e individual |
+| `v_dashboard_kpis` | Total y activos, tasa de permanencia, casos abiertos y retenidos, monto recuperado | Reporte general |
+
+### Funciones
+
+| Función | Qué hace | Quién la llama |
+| --- | --- | --- |
+| `cobranza_del_dia(fecha, representante?)` | Concilia promesas vencidas, escala familias, arma y registra los mensajes del día (días 5, 10, 15, 20 y 25) | n8n · 07 |
+| `cobranza_registrar_opcion(teléfono, opción, fecha)` | Crea la(s) promesa(s) según la opción 1, 2 o 3 y devuelve el texto de confirmación | n8n · 06 Chatbot |
+| `cobranza_marcar_notificacion(id, enviado)` | Marca el mensaje como `enviado` o `fallido` | n8n · 07 |
+| `ficha_familia(teléfono)` | JSON con los datos de esa familia, para el contexto del chatbot | n8n · 06 Chatbot |
+| `telefono_whatsapp`, `nombre_mes` | Utilidades de formato | Funciones de cobranza |
+
+### Puntaje del radar
+
+Lo calcula la API (`src/api/radar_permanencia`) por estudiante y toma el **máximo entre hermanos**:
 
 ```text
-mora         = 40 * min(1, cuotas_vencidas / 3)
-dias_mora    = 20 * min(1, dias_mora_max / 30)
-asistencia   = 25 * min(1, pct_faltas / 0.20)
-notas        = 15 * min(1, max(0, 7.5 - promedio) / 2.5)
+pensiones  = min(50, meses_mora × 10 + pagos_tardíos_90_días × 2)
+asistencia = min(30, max(0, aumento_de_faltas × 1.5))
+notas      = min(20, max(0, caída_de_promedio × 4))
+
+puntaje = min(100, pensiones + asistencia + notas)
+nivel   = alto (≥ 60) · medio (≥ 30) · bajo
 ```
 
-| Nivel | Rango |
-| --- | --- |
-| `alto` | ≥ 70 |
-| `medio` | 40 – 69 |
-| `bajo` | < 40 |
-
-Los pesos viven en la vista SQL para que sean versionables y auditables. La IA **no** calcula el puntaje.
+Detalle de cada factor y del JSON `factores`: [`src/docs/radar-permanencia.md`](../src/docs/radar-permanencia.md).
 
 ---
 
-## 4. Flujos
+## 4. Seguridad
 
-### 4.1 Radar (n8n 05, cada noche)
-
-1. Lee `v_riesgo_permanencia`.
-2. Crea o actualiza el `CASO_PERMANENCIA` de cada familia (índice único parcial).
-3. Guarda `factores` con el desglose de mora, asistencia, notas y hermanos.
-4. Cierra como `retenido` los casos que ya no tienen mora ni señales (puntaje < 30).
-5. Escribe `AUDITORIA` con `actor = 'n8n'`.
-
-### 4.2 Negociador (n8n 06, WhatsApp)
-
-1. Para casos con mora y sin conversación activa, abre `CONVERSACION_COBRANZA`.
-2. Envía la oferta solo si hay consentimiento vigente (`AUDITORIA.accion = 'consentimiento_whatsapp'`): pagar hoy, fraccionar en 2 o prórroga de 5 días.
-3. La respuesta crea `PROMESA_PAGO` ligadas a la `PENSION`. Fraccionar en 2 = dos promesas por la mitad.
-4. Recordatorios pausados mientras exista una promesa `pendiente`.
-5. Cada noche: promesa con pago confirmado → `cumplida`; fecha pasada → `incumplida`.
-6. Dos incumplidas → `escalado_humano = true`, caso a `en_gestion`.
-7. Cuando la suma de promesas cumplidas cubre el valor → `PENSION.estado = 'pagado'` con su `fecha_pago`.
-8. La IA deja `resumen_ia` de la conversación.
-
-### 4.3 Reporte y beca (n8n 07, bajo demanda)
-
-1. El administrativo abre un caso de riesgo alto y presiona **Descargar reporte**.
-2. Se juntan pagos, promesas, faltas y notas; se calcula ingreso en riesgo vs. costo de la beca.
-3. Se crea `PROPUESTA_BECA` en estado `propuesta`.
-4. La IA redacta el diagnóstico y la salida sugerida (beca temporal, plan, tutor o DECE).
-5. Se descarga el PDF.
-6. Si el administrativo aprueba: `aprobada` + `aprobado_por`, se actualiza `ESTUDIANTE.beca_porcentaje`, se recalculan las pensiones futuras y se avisa a la familia.
+- **RLS activo** en todas las tablas. La clave pública de Supabase (`anon`, `authenticated`) no tiene acceso.
+- **n8n** usa el rol `n8n_app`: lectura de todo, escritura solo en casos, conversaciones, promesas, becas y notificaciones; inserción en auditoría; actualización de `pension` y `estudiante`.
+- **La API** usa su propia conexión (`DATABASE_URL`) y es la única puerta del panel web.
+- `ficha_familia` limita el chatbot a los datos de la familia del teléfono que escribe.
 
 ---
 
@@ -197,26 +217,23 @@ Los pesos viven en la vista SQL para que sean versionables y auditables. La IA *
 
 | Tema | Decisión | Por qué |
 | --- | --- | --- |
-| Consentimiento WhatsApp | Evento en `AUDITORIA` (`consentimiento_whatsapp`, `detalle.otorgado`). Gana el último. | El ERD no tiene columna; así queda con fecha, actor y revocación. |
-| Pago fraccionado | `PROMESA_PAGO.cumplida` + `monto`. La pensión se marca pagada cuando la suma cubre el valor. | El ERD no tiene tabla de abonos; la promesa es el registro. |
-| Pago total | `POST /api/pensiones/{id}/pago` confirmado por un humano. | Sin pasarela, el dinero lo confirma administración. |
-| ROI y narrativa | Se calculan al vuelo y se guardan en `AUDITORIA.detalle`. El PDF se descarga, no se almacena. | No hay storage en el ERD. |
-| Precio base | `PENSION_BASE_USD = 185` en configuración. | El dataset usa 185 como base; al cambiar beca se recalcula desde la base, no desde el valor actual. |
-| Nombre del estudiante | No se guarda (el ERD no lo incluye). Se muestra el nombre del representante + código. | Consecuencia de mantener el ERD exacto. |
+| Unidad de decisión | Casos y reportes por `representante`; promesas por `pension` | Se negocia con la familia, pero el dinero se concilia cuota por cuota |
+| Abonos parciales | `promesa_pago.monto_abonado` y `fecha_abono` | No hay pasarela; el abono lo registra el colegio |
+| Reglas de cobranza en SQL | Funciones en `05_cobranza_funciones.sql` | n8n queda como orquestador y las reglas son versionables y auditables |
+| Notificación sin caso | `notificacion.caso_id` opcional y `pension_id` | Un recordatorio de pago no siempre nace de un caso de riesgo |
+| Reportes | PDF generado por n8n y descargado en el navegador; no se almacena | Evita guardar documentos con datos de la familia |
+| Becas | Tabla `propuesta_beca` creada, sin flujo | Queda lista para una fase siguiente sin cambiar el modelo |
 
 ---
 
 ## 6. Catálogo de auditoría
 
-| `accion` | `entidad` | Cuándo |
-| --- | --- | --- |
-| `radar_ejecutado` | `caso_permanencia` | Cada corrida del radar |
-| `consentimiento_whatsapp` | `representante` | Alta o revocación de consentimiento |
-| `conversacion_abierta` | `conversacion_cobranza` | Se envía la oferta |
-| `promesa_creada` / `promesa_cumplida` / `promesa_incumplida` | `promesa_pago` | Estado de la promesa |
-| `pago_registrado` | `pension` | Administración confirma el pago |
-| `reporte_generado` | `caso_permanencia` | Se crea la propuesta y el PDF |
-| `beca_aprobada` / `beca_rechazada` | `propuesta_beca` | Decisión humana |
-| `caso_cerrado` | `caso_permanencia` | Resultado: retenido, retirado o sin contacto |
+| `accion` | `actor` | `entidad` | Cuándo |
+| --- | --- | --- | --- |
+| `calculo_radar_creado` / `calculo_radar_actualizado` | `ia` | `caso_permanencia` | El radar crea o cambia el caso de una familia |
+| `actualizar_estado_radar` | `usuario` | `caso_permanencia` | Administración cambia el seguimiento (abierto, en gestión, cerrado) |
+| `registrar_promesa` | `n8n` | `conversacion_cobranza` | La familia elige una opción por WhatsApp |
+| `editar_promesa` | `usuario` | `promesa_pago` | Administración registra un abono o corrige una promesa |
+| `reporte_generado` | `usuario` | `radar` o `representante` | Se descarga un reporte PDF |
 
-> Regla: ningún cambio de dinero o de beca ocurre sin una fila en `AUDITORIA`.
+> Regla: ningún cambio de dinero, promesa o seguimiento ocurre sin una fila en `auditoria`.
