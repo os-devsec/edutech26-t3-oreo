@@ -25,6 +25,7 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "cobranza-simular",
+        "responseMode": "onReceived",
         "options": {}
       },
       "id": "76f226e4-3272-4496-9b19-4ec9d1476e3b",
@@ -33,24 +34,32 @@
       "typeVersion": 2.2,
       "position": [
         0,
-        224
+        220
       ],
       "webhookId": "986ee783-2c6d-48e8-abc7-e56d81bacc39"
     },
     {
-      "parameters": {
-        "jsCode": "// ===== Configuración de la cobranza =====\nconst MODO_DEMO = true;                 // true = solo trabaja con la familia de prueba\nconst FAMILIA_DEMO = 'REP-900';          // Diego Ruiz (sujeto de pruebas)\nconst PERMITIDOS = ['593987392750'];     // solo estos números reciben WhatsApp de verdad\nconst NOTAS_DE_VOZ = true;               // usa #voice de WaFloW (requiere ElevenLabs en WaFloW)\n// Fecha: la de hoy en Ecuador, o la que envíes al webhook de demo: {\"fecha\": \"2026-12-05\"}\nconst b = $json.body || {};\nconst hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Guayaquil' });\nconst fecha = /^\\d{4}-\\d{2}-\\d{2}$/.test(b.fecha || '') ? b.fecha : hoy;\nreturn [{ json: { fecha, solo_representante: MODO_DEMO ? FAMILIA_DEMO : '', permitidos: PERMITIDOS, notas_de_voz: NOTAS_DE_VOZ } }];"
-      },
       "id": "7588be16-8d82-488d-ae21-b6497b5ec085",
       "name": "Configuración",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
         240,
-        112
-      ]
+        110
+      ],
+      "parameters": {
+        "jsCode": "// ===== Configuración de la cobranza =====\nconst MODO_DEMO = true;                 // true = solo trabaja con la familia de prueba\nconst FAMILIA_DEMO = 'REP-900';          // Diego Ruiz (sujeto de pruebas)\nconst PERMITIDOS = ['593987392750'];     // solo estos números reciben WhatsApp de verdad\nconst NOTAS_DE_VOZ = true;\n// --- Correo (Brevo) ---\nconst ENVIAR_CORREO = false;             // ponlo en true cuando exista la credencial de Brevo\nconst CORREO_REMITENTE = '';             // correo verificado en Brevo (Senders)\nconst NOMBRE_REMITENTE = 'Colegio 360';\nconst CORREOS_PERMITIDOS = [];           // modo demo: solo estos correos reciben email               // usa #voice de WaFloW (requiere ElevenLabs en WaFloW)\n// Fecha: la de hoy en Ecuador, o la que envíes al webhook de demo: {\"fecha\": \"2026-12-05\"}\nconst b = $json.body || {};\nconst hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Guayaquil' });\nconst fecha = /^\\d{4}-\\d{2}-\\d{2}$/.test(b.fecha || '') ? b.fecha : hoy;\nreturn [{ json: { fecha, solo_representante: MODO_DEMO ? FAMILIA_DEMO : '', permitidos: PERMITIDOS, notas_de_voz: NOTAS_DE_VOZ, enviar_correo: ENVIAR_CORREO, correo_remitente: CORREO_REMITENTE, nombre_remitente: NOMBRE_REMITENTE, correos_permitidos: CORREOS_PERMITIDOS } }];"
+      }
     },
     {
+      "id": "66008ceb-d0eb-4eb4-84d3-ce6ac5415eb3",
+      "name": "Reglas del día",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        480,
+        110
+      ],
       "parameters": {
         "operation": "executeQuery",
         "query": "SELECT * FROM cobranza_del_dia($1::date, NULLIF($2, ''));",
@@ -58,14 +67,6 @@
           "queryReplacement": "={{ [$json.fecha, $json.solo_representante] }}"
         }
       },
-      "id": "66008ceb-d0eb-4eb4-84d3-ce6ac5415eb3",
-      "name": "Reglas del día",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.8,
-      "position": [
-        480,
-        112
-      ],
       "credentials": {
         "postgres": {
           "id": "ASh22nsxEYg1vdZY",
@@ -74,24 +75,24 @@
       }
     },
     {
-      "parameters": {
-        "jsCode": "// Solo los números permitidos reciben WhatsApp; el resto queda como notificación 'pendiente' (simulada)\nconst cfg = $('Configuración').first().json;\nconst limpiar = s => String(s).replace(/[|*]/g, ' ').replace(/\\s+/g, ' ').trim();   // #btn no admite | ni * ni saltos de línea\nconst out = [];\nfor (const item of $input.all()) {\n  const d = String(item.json.telefono_whatsapp || '').replace(/\\D/g, '');\n  const permitido = cfg.permitidos.some(p => d.endsWith(String(p).replace(/\\D/g, '').slice(-9)));\n  if (!permitido) continue;\n  let mensaje;\n  if (item.json.tipo === 'opciones_10') {\n    const intro = limpiar(String(item.json.texto).split('\\n')[0]);\n    mensaje = '#btn|Pensión pendiente|' + intro + ' Elige una opción (o escribe 1, 2 o 3):'\n      + '|quick_reply*Pagar hoy*opcion_1|quick_reply*Prórroga 5 días*opcion_2|quick_reply*Fraccionar en 2*opcion_3';\n  } else {\n    mensaje = (cfg.notas_de_voz && item.json.voz) ? '#voice||' + item.json.texto : item.json.texto;\n  }\n  out.push({ json: { ...item.json, mensaje } });\n}\nreturn out;"
-      },
       "id": "a307355f-b5cb-4de5-bc6e-f5aef1e036a4",
       "name": "Preparar envío",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
         720,
-        112
-      ]
+        110
+      ],
+      "parameters": {
+        "jsCode": "// Solo los números permitidos reciben WhatsApp; el resto queda como notificación 'pendiente' (simulada)\nconst cfg = $('Configuración').first().json;\nconst limpiar = s => String(s).replace(/[|*]/g, ' ').replace(/\\s+/g, ' ').trim();   // #btn no admite | ni * ni saltos de línea\nconst out = [];\nfor (const item of $input.all()) {\n  const d = String(item.json.telefono_whatsapp || '').replace(/\\D/g, '');\n  const permitido = cfg.permitidos.some(p => d.endsWith(String(p).replace(/\\D/g, '').slice(-9)));\n  if (!permitido) continue;\n  let mensaje;\n  if (item.json.tipo === 'opciones_10') {\n    const intro = limpiar(String(item.json.texto).split('\\n')[0]);\n    mensaje = '#btn|Pensión pendiente|' + intro + ' Elige una opción (o escribe 1, 2 o 3):'\n      + '|quick_reply*Pagar hoy*opcion_1|quick_reply*Prórroga 5 días*opcion_2|quick_reply*Fraccionar en 2*opcion_3';\n  } else {\n    mensaje = (cfg.notas_de_voz && item.json.voz) ? '#voice||' + item.json.texto : item.json.texto;\n  }\n  out.push({ json: { ...item.json, mensaje } });\n}\nreturn out;"
+      }
     },
     {
       "parameters": {
         "locationId": "loc_3ba2f14b-7fc9-4714-bd07-33a636e94138",
         "slotId": 1,
         "to": "={{ $json.telefono_whatsapp }}",
-        "message": "={{ $json.mensaje }}"
+        "message": "={{ String($json.mensaje).replace(/^#voice\\|[^|]*\\|/, '') }}"
       },
       "id": "083aa20c-fe52-4fc7-9caa-588168af92d2",
       "name": "Enviar por WhatsApp",
@@ -99,17 +100,25 @@
       "typeVersion": 1,
       "position": [
         960,
-        112
+        110
       ],
+      "onError": "continueRegularOutput",
       "credentials": {
         "waFlowAiApi": {
           "id": "ZfKHB2GBKbfjIncj",
           "name": "API WHATS"
         }
-      },
-      "onError": "continueRegularOutput"
+      }
     },
     {
+      "id": "0987857c-c523-454a-954d-7580aa282adf",
+      "name": "Marcar notificación",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1200,
+        110
+      ],
       "parameters": {
         "operation": "executeQuery",
         "query": "SELECT cobranza_marcar_notificacion($1::bigint, $2::boolean);",
@@ -117,14 +126,218 @@
           "queryReplacement": "={{ [$('Preparar envío').item.json.notificacion_id, !$json.error] }}"
         }
       },
-      "id": "0987857c-c523-454a-954d-7580aa282adf",
-      "name": "Marcar notificación",
+      "credentials": {
+        "postgres": {
+          "id": "ASh22nsxEYg1vdZY",
+          "name": "Supabase n8n_app"
+        }
+      }
+    },
+    {
+      "id": "66f8c93f-3df3-40a8-bf33-9376e258277a",
+      "name": "Correo de la familia",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        720,
+        360
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT r.correo, r.nombre FROM representante r WHERE r.codigo = $1;",
+        "options": {
+          "queryReplacement": "={{ $json.representante_codigo }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "ASh22nsxEYg1vdZY",
+          "name": "Supabase n8n_app"
+        }
+      }
+    },
+    {
+      "id": "2178d08d-f4d8-4dd5-b726-77c984784fa6",
+      "name": "Preparar correo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        360
+      ],
+      "parameters": {
+        "jsCode": "// Arma el correo de cada aviso. Solo envía si ENVIAR_CORREO = true y el correo está permitido (modo demo).\nconst cfg = $('Configuración').first().json;\nif (!cfg.enviar_correo || !cfg.correo_remitente) return [];\nconst reglas = $('Reglas del día').all();\nconst asuntos = {\n  recordatorio_5: 'Recordatorio: tu pensión vence el 10',\n  opciones_10: 'Hoy vence tu pensión: elige cómo pagar',\n  promesa_vence_hoy: 'Hoy vence tu compromiso de pago',\n  recordatorio_20: 'Tienes un pago pendiente',\n  aviso_final_25: 'Último aviso de pago',\n};\nconst esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst out = [];\n$input.all().forEach((item, i) => {\n  const r = reglas[i].json;\n  const correo = String(item.json.correo || '').trim().toLowerCase();\n  if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(correo) || correo.endsWith('.test')) return;\n  if (cfg.correos_permitidos.length && !cfg.correos_permitidos.map(c => c.toLowerCase()).includes(correo)) return;\n  let cuerpo = esc(r.texto).replace(/\\n/g, '<br>');\n  if (r.tipo === 'opciones_10') cuerpo += '<br><br>Responde por WhatsApp al colegio con <b>1</b>, <b>2</b> o <b>3</b>, o pulsa el botón en el mensaje que te enviamos.';\n  const html = '<div style=\"font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#222\">'\n    + '<h2 style=\"color:#4f46e5;margin:0 0 12px\">Unidad Educativa Colegio 360</h2>'\n    + '<p>' + cuerpo + '</p>'\n    + '<p style=\"color:#888;font-size:12px;margin-top:24px\">Mensaje automático de cobranza · datos de demostración.</p></div>';\n  out.push({ json: { notificacion_id: r.notificacion_id, correo, nombre: item.json.nombre, asunto: asuntos[r.tipo] || 'Aviso del colegio', html,\n                     remitente: cfg.correo_remitente, nombre_remitente: cfg.nombre_remitente } });\n});\nreturn out;"
+      }
+    },
+    {
+      "id": "9f14b798-3ef1-4f88-9c0f-bd5bc90631f9",
+      "name": "Enviar correo",
+      "type": "n8n-nodes-base.sendInBlue",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        360
+      ],
+      "onError": "continueRegularOutput",
+      "disabled": true,
+      "parameters": {
+        "resource": "email",
+        "operation": "send",
+        "sendHTML": true,
+        "subject": "={{ $json.asunto }}",
+        "htmlContent": "={{ $json.html }}",
+        "sender": "={{ $json.remitente }}",
+        "recipients": "={{ $json.correo }}",
+        "additionalFields": {}
+      }
+    },
+    {
+      "id": "c9b0baed-ca2c-48e8-83d9-028dd9fee3e9",
+      "name": "Registrar correo",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1440,
+        360
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO notificacion (representante_codigo, caso_id, canal, plantilla, estado, enviado_en, pension_id) SELECT representante_codigo, caso_id, 'correo', plantilla, CASE WHEN $2::boolean THEN 'enviado' ELSE 'fallido' END, CASE WHEN $2::boolean THEN now() END, pension_id FROM notificacion WHERE id = $1::bigint;",
+        "options": {
+          "queryReplacement": "={{ [$('Preparar correo').item.json.notificacion_id, !$json.error] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "ASh22nsxEYg1vdZY",
+          "name": "Supabase n8n_app"
+        }
+      }
+    },
+    {
+      "id": "09502fd4-0cbc-4764-93af-5eeb578ec486",
+      "name": "Todos los días 17:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        620
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 17 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a39d7a49-5f87-4d0d-b1df-9d6a3dd9cc5b",
+      "name": "Simular recordatorio (demo)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        820
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cobranza-recordatorio",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "601f8b73-382b-4e50-bbae-4bc63b996cf4"
+    },
+    {
+      "id": "fa6143d8-87e1-4064-bccf-1a93b5078bc1",
+      "name": "Configuración recordatorio",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        720
+      ],
+      "parameters": {
+        "jsCode": "// ===== Recordatorio de la tarde: promesas de pago que vencen hoy =====\n// Mantén estos valores iguales a los del nodo \"Configuración\".\nconst MODO_DEMO = true;                 // true = solo la familia de prueba\nconst FAMILIA_DEMO = 'REP-900';\nconst PERMITIDOS = ['593987392750'];     // solo estos números reciben WhatsApp de verdad\nconst NOTAS_DE_VOZ = true;\n// Fecha: hoy en Ecuador, o la que envíes al webhook de demo: {\"fecha\": \"2026-12-03\"}\nconst b = $json.body || {};\nconst hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Guayaquil' });\nconst fecha = /^\\d{4}-\\d{2}-\\d{2}$/.test(b.fecha || '') ? b.fecha : hoy;\nreturn [{ json: { fecha, solo_representante: MODO_DEMO ? FAMILIA_DEMO : '', permitidos: PERMITIDOS, notas_de_voz: NOTAS_DE_VOZ } }];"
+      }
+    },
+    {
+      "id": "566c4afa-9d21-4c0f-a213-ffed0b9cb945",
+      "name": "Promesas que vencen hoy",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        480,
+        720
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM cobranza_recordatorios_pago_hoy($1::date, NULLIF($2, ''))\nUNION ALL\nSELECT * FROM recordatorios_programados_del_dia($1::date, NULLIF($2, ''))\nUNION ALL\nSELECT * FROM contacto_recordatorios_del_dia($1::date);",
+        "options": {
+          "queryReplacement": "={{ [$json.fecha, $json.solo_representante] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "ASh22nsxEYg1vdZY",
+          "name": "Supabase n8n_app"
+        }
+      }
+    },
+    {
+      "id": "9da82ec4-75e5-4843-b1b3-9b2809e42848",
+      "name": "Preparar recordatorio",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        720
+      ],
+      "parameters": {
+        "jsCode": "// Solo los números permitidos reciben WhatsApp; el resto queda sin enviar (modo demo)\nconst cfg = $('Configuración recordatorio').first().json;\nconst out = [];\nfor (const item of $input.all()) {\n  const d = String(item.json.telefono_whatsapp || '').replace(/\\D/g, '');\n  if (!d || !item.json.texto) continue;\n  const permitido = cfg.permitidos.some(p => d.endsWith(String(p).replace(/\\D/g, '').slice(-9)));\n  if (!permitido) continue;\n  const mensaje = (cfg.notas_de_voz && item.json.voz) ? '#voice||' + String(item.json.texto).replace(/\\$\\s?(\\d+(?:[.,]\\d+)?)/g, '$1 dólares') : item.json.texto;\n  out.push({ json: { ...item.json, notificacion_id: item.json.notificacion_id || 0, mensaje } });\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "80c6c4f3-b4e6-4ed5-98a3-0b7c48773b85",
+      "name": "Enviar recordatorio",
+      "type": "n8n-nodes-waflow-trigger.waFlow",
+      "typeVersion": 1,
+      "position": [
+        960,
+        720
+      ],
+      "parameters": {
+        "locationId": "loc_3ba2f14b-7fc9-4714-bd07-33a636e94138",
+        "slotId": 1,
+        "to": "={{ $json.telefono_whatsapp }}",
+        "message": "={{ String($json.mensaje).replace(/^#voice\\|[^|]*\\|/, '') }}"
+      },
+      "credentials": {
+        "waFlowAiApi": {
+          "id": "ZfKHB2GBKbfjIncj",
+          "name": "API WHATS"
+        }
+      }
+    },
+    {
+      "id": "afd10b55-bb03-4704-b5b2-bc829fa283ea",
+      "name": "Marcar recordatorio",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.8,
       "position": [
         1200,
-        112
+        720
       ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT cobranza_marcar_notificacion($1::bigint, $2::boolean);",
+        "options": {
+          "queryReplacement": "={{ [$('Preparar recordatorio').item.json.notificacion_id, !$json.error] }}"
+        }
+      },
       "credentials": {
         "postgres": {
           "id": "ASh22nsxEYg1vdZY",
@@ -133,7 +346,6 @@
       }
     }
   ],
-  "pinData": {},
   "connections": {
     "Todos los días 08:00": {
       "main": [
@@ -175,6 +387,11 @@
             "node": "Preparar envío",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "Correo de la familia",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -200,20 +417,111 @@
           }
         ]
       ]
+    },
+    "Correo de la familia": {
+      "main": [
+        [
+          {
+            "node": "Preparar correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar correo": {
+      "main": [
+        [
+          {
+            "node": "Enviar correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar correo": {
+      "main": [
+        [
+          {
+            "node": "Registrar correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Todos los días 17:00": {
+      "main": [
+        [
+          {
+            "node": "Configuración recordatorio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simular recordatorio (demo)": {
+      "main": [
+        [
+          {
+            "node": "Configuración recordatorio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuración recordatorio": {
+      "main": [
+        [
+          {
+            "node": "Promesas que vencen hoy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Promesas que vencen hoy": {
+      "main": [
+        [
+          {
+            "node": "Preparar recordatorio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar recordatorio": {
+      "main": [
+        [
+          {
+            "node": "Enviar recordatorio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar recordatorio": {
+      "main": [
+        [
+          {
+            "node": "Marcar recordatorio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
-  "active": true,
   "settings": {
     "executionOrder": "v1",
-    "binaryMode": "separate",
     "timezone": "America/Guayaquil",
-    "errorWorkflow": "wZ2XWI8LSWaFCe2B"
-  },
-  "versionId": "a7944e20-ff31-4a58-a5c0-dbc418bc7141",
-  "meta": {
-    "instanceId": "72a1c1469d814b20de380925bc4f08a8d37995fcd0e82239febbf716a7137700"
-  },
-  "nodeGroups": [],
-  "id": "NCkVlJ8wRKwYYyZG",
-  "tags": []
+    "errorWorkflow": "wZ2XWI8LSWaFCe2B",
+    "binaryMode": "separate"
+  }
 }

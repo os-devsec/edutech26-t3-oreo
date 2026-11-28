@@ -1,0 +1,474 @@
+{
+  "name": "11 · Chatbot administrativo",
+  "nodes": [
+    {
+      "id": "d4150427-a53b-4e4e-b5d9-91960b89818e",
+      "name": "Mensaje del panel",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        256
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "chat-admin",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "webhookId": "aa134e62-e3be-420e-8945-704d739d6a1e"
+    },
+    {
+      "id": "ab214035-507b-40d7-b126-2b66a7a412cb",
+      "name": "Validar mensaje",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        256
+      ],
+      "parameters": {
+        "jsCode": "function sha256Hex(texto) {\n  const bytes = Array.from(unescape(encodeURIComponent(texto))).map(c => c.charCodeAt(0));\n  const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];\n  const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];\n  const l = bytes.length * 8;\n  bytes.push(0x80);\n  while (bytes.length % 64 !== 56) bytes.push(0);\n  for (let i = 7; i >= 0; i--) bytes.push(i > 3 ? 0 : (l >>> (i * 8)) & 0xff);\n  const r = (x, n) => (x >>> n) | (x << (32 - n));\n  for (let o = 0; o < bytes.length; o += 64) {\n    const w = new Array(64);\n    for (let i = 0; i < 16; i++) w[i] = (bytes[o+4*i] << 24) | (bytes[o+4*i+1] << 16) | (bytes[o+4*i+2] << 8) | bytes[o+4*i+3];\n    for (let i = 16; i < 64; i++) {\n      const s0 = r(w[i-15], 7) ^ r(w[i-15], 18) ^ (w[i-15] >>> 3);\n      const s1 = r(w[i-2], 17) ^ r(w[i-2], 19) ^ (w[i-2] >>> 10);\n      w[i] = (w[i-16] + s0 + w[i-7] + s1) | 0;\n    }\n    let [a, b, c, d, e, f, g, h] = H;\n    for (let i = 0; i < 64; i++) {\n      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;\n      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;\n      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;\n    }\n    H[0]=(H[0]+a)|0; H[1]=(H[1]+b)|0; H[2]=(H[2]+c)|0; H[3]=(H[3]+d)|0; H[4]=(H[4]+e)|0; H[5]=(H[5]+f)|0; H[6]=(H[6]+g)|0; H[7]=(H[7]+h)|0;\n  }\n  return H.map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');\n}\n// Huellas SHA-256 (los valores reales no se guardan en el flujo):\nconst HUELLA_SECRET = 'a4927c020d09404ad5e933c43dae205c88f2a3f8a74b3d88f807e9851fb5b9b3';   // N8N_WEBHOOK_SECRET (API) en X-Webhook-Secret\nconst HUELLA_TOKEN  = '9f8dda325969f586eb4ea0abd60ffafeff458fc4b5942b5fe6ba85cd3778c0a0';   // VITE_N8N_CHAT_TOKEN (página) en X-N8N-Token\nconst h = $json.headers || {};\nconst body = $json.body && typeof $json.body === 'object' ? $json.body : {};\nconst mensaje = String(body.mensaje ?? body.message ?? body.chatInput ?? '').trim().slice(0, 2000);\nconst sessionId = String(body.session_id ?? body.sessionId ?? 'panel').trim().slice(0, 80) || 'panel';\nconst autorizado = sha256Hex(String(h['x-webhook-secret'] ?? '')) === HUELLA_SECRET || sha256Hex(String(h['x-n8n-token'] ?? '')) === HUELLA_TOKEN;\nlet error = '', status = 200;\nif (!autorizado) { error = 'No autorizado: falta un X-N8N-Token o X-Webhook-Secret válido'; status = 401; }\nelse if (!mensaje) { error = 'Falta el campo \"mensaje\"'; status = 422; }\nconst hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Guayaquil' });\nreturn [{ json: { valido: !error, error, status, mensaje, sessionId, hoy } }];"
+      }
+    },
+    {
+      "id": "d9e8d5e9-0d82-4181-b05a-8dcabb923cca",
+      "name": "¿Mensaje válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        256
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valido }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "b9e4d205-f6df-4c34-b801-e8fe83194511",
+      "name": "Asistente administrativo",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1056,
+        0
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.mensaje }}",
+        "options": {
+          "systemMessage": "=Eres el asistente de datos del panel administrativo del Colegio 360 (Ecuador). Hablas con personal de secretaría y cobranzas, no con familias. Responde en español, claro y breve. Hoy es {{ $json.hoy }}.\n\nPuedes consultar: el resumen de cobranza del mes, buscar familias, ver el detalle completo de una familia y listar los contactos nuevos captados por WhatsApp. Puedes ejecutar dos acciones: registrar un acuerdo de pago y registrar un pago.\n\nReglas:\n1. Usa siempre las herramientas; nunca inventes cifras, nombres ni códigos. Si la herramienta no devuelve el dato, dilo.\n2. Para hablar de una familia, primero búscala. Si hay varias coincidencias, muestra las opciones y pregunta cuál.\n3. Antes de ejecutar una ACCIÓN, resume qué vas a hacer (familia, código, monto o meses, opción) y pide confirmación. Ejecuta solo cuando el administrativo responda que sí de forma explícita. Nunca ejecutes dos acciones con una sola confirmación.\n4. Después de una acción, informa el resultado tal como lo devuelve la herramienta.\n5. Montos en dólares con 2 decimales. Fechas como 10 de diciembre.\n6. No puedes otorgar becas, descuentos ni condonaciones, ni borrar datos. Si lo piden, explica que eso lo aprueba Dirección.\n7. Si piden algo fuera de la gestión del colegio, indícalo con amabilidad.\n\nFormato: texto plano para una burbuja de chat. Párrafos cortos y listas con guion (-). Sin tablas, sin títulos con # y sin asteriscos. Máximo 150 palabras salvo que pidan un listado.\n\nAl final de CADA respuesta agrega una última línea, exactamente con este formato, con 2 o 3 preguntas cortas de seguimiento que el administrativo podría hacer a continuación (máximo 6 palabras cada una):\nSUGERENCIAS: pregunta 1 | pregunta 2 | pregunta 3"
+        }
+      }
+    },
+    {
+      "id": "568fa4e5-d9ad-4217-8f32-c7ecb9a850b8",
+      "name": "Memoria del panel",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        800,
+        224
+      ],
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Validar mensaje').item.json.sessionId }}",
+        "contextWindowLength": 12
+      }
+    },
+    {
+      "id": "2140dcd9-a0bf-4ee7-9c24-d01a4f72008b",
+      "name": "Resumen de cobranza",
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.8,
+      "position": [
+        928,
+        224
+      ],
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Resumen institucional de cobranza de un mes: total facturado, pagado, pendiente, número de obligaciones, los 5 principales deudores y promesas cumplidas, pendientes y vencidas. Parámetro mes en formato AAAA-MM; vacío = mes actual.",
+        "operation": "executeQuery",
+        "query": "SELECT reporte_cobranza(NULLIF($1, '')) AS reporte;",
+        "options": {
+          "queryReplacement": "={{ [ $fromAI('mes', 'Mes en formato AAAA-MM. Cadena vacía para el mes actual.', 'string', '') ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "ASh22nsxEYg1vdZY",
+          "name": "Supabase n8n_app"
+        }
+      }
+    },
+    {
+      "id": "c5982ca9-334c-4fd4-8e73-febaf91c7565",
+      "name": "Buscar familia",
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.8,
+      "position": [
+        1056,
+        224
+      ],
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Busca familias por nombre del representante, nombre de un estudiante, teléfono o código REP-xxx. Devuelve hasta 10 con código, contacto, estudiantes, total vencido y promesas pendientes. Úsala siempre para obtener el código antes de consultar el detalle o ejecutar una acción.",
+        "operation": "executeQuery",
+        "query": "SELECT admin_buscar_familia($1) AS familias;",
+        "options": {
+          "queryReplacement": "={{ [ $fromAI('texto', 'Nombre, teléfono o código a buscar', 'string') ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "ASh22nsxEYg1vdZY",
+          "name": "Supabase n8n_app"
+        }
+      }
+    },
+    {
+      "id": "abe18fe3-4a80-402c-bfb0-29a2b4cbee21",
+      "name": "Detalle de familia",
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.8,
+      "position": [
+        1184,
+        224
+      ],
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Informe completo de una familia por código de representante (REP-xxx): datos de contacto, estudiantes, notas, asistencia, pagos realizados, pagos faltantes y promesas de pago.",
+        "operation": "executeQuery",
+        "query": "SELECT reporte_representante(upper(btrim($1))) AS detalle;",
+        "options": {
+          "queryReplacement": "={{ [ $fromAI('codigo', 'Código del representante, por ejemplo REP-006', 'string') ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "ASh22nsxEYg1vdZY",
+          "name": "Supabase n8n_app"
+        }
+      }
+    },
+    {
+      "id": "ae3b037f-014e-4316-8e9b-15c006d01248",
+      "name": "Registrar acuerdo de pago",
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.8,
+      "position": [
+        1312,
+        224
+      ],
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "ACCIÓN: registra un acuerdo de pago para una familia sobre sus pensiones vencidas. opcion 1 = pagar hoy, 2 = prórroga de 5 días, 3 = fraccionar en 2 pagos. Úsala solo después de que el administrativo confirme explícitamente.",
+        "operation": "executeQuery",
+        "query": "SELECT admin_registrar_acuerdo($1, $2::int) AS resultado;",
+        "options": {
+          "queryReplacement": "={{ [ $fromAI('codigo', 'Código del representante, por ejemplo REP-006', 'string'), $fromAI('opcion', '1 pagar hoy, 2 prórroga de 5 días, 3 fraccionar en 2 pagos', 'number') ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "ASh22nsxEYg1vdZY",
+          "name": "Supabase n8n_app"
+        }
+      }
+    },
+    {
+      "id": "15b3af2b-89cf-49bd-9416-1ae4d1436192",
+      "name": "Registrar pago",
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.8,
+      "position": [
+        1440,
+        224
+      ],
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "ACCIÓN: marca como pagadas las pensiones de una familia y cumple sus promesas pendientes. Con mes vacío paga todas las vencidas; con mes AAAA-MM paga solo ese mes. Queda en auditoría. Úsala solo después de que el administrativo confirme explícitamente.",
+        "operation": "executeQuery",
+        "query": "SELECT admin_registrar_pago($1, NULLIF($2, '')) AS resultado;",
+        "options": {
+          "queryReplacement": "={{ [ $fromAI('codigo', 'Código del representante, por ejemplo REP-006', 'string'), $fromAI('mes', 'Mes AAAA-MM a pagar. Cadena vacía para todas las pensiones vencidas.', 'string', '') ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "ASh22nsxEYg1vdZY",
+          "name": "Supabase n8n_app"
+        }
+      }
+    },
+    {
+      "id": "f199af0d-d4a7-44a8-98f3-f6347446999c",
+      "name": "Contactos nuevos",
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.8,
+      "position": [
+        1568,
+        224
+      ],
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Lista los contactos nuevos captados por el chatbot de WhatsApp (números no registrados) con los datos que dieron y su estado (incompleto, completo, vinculado).",
+        "operation": "executeQuery",
+        "query": "SELECT coalesce(jsonb_agg(to_jsonb(c) ORDER BY c.actualizado_en DESC), '[]'::jsonb) AS contactos FROM contacto_nuevo c;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "ASh22nsxEYg1vdZY",
+          "name": "Supabase n8n_app"
+        }
+      }
+    },
+    {
+      "id": "5d9e25e6-7982-4e12-96e2-0920c897b0dc",
+      "name": "Responder al panel",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1776,
+        112
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "818ecf70-608e-45e7-94f7-fc1e23e24af1",
+      "name": "Rechazar",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1120,
+        400
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { error: $json.error, detail: $json.error } }}",
+        "options": {
+          "responseCode": "={{ $json.status }}"
+        }
+      }
+    },
+    {
+      "id": "4ed5f1ad-0609-4abb-9ef9-7f7a189f8665",
+      "name": "Modelo Claude",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        700,
+        520
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 1500
+        }
+      },
+      "credentials": {
+        "anthropicApi": {
+          "id": "gtDqIVj5uGRRPjZF",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "id": "2704058e-50b0-434e-88a1-d5688109b08b",
+      "name": "Preparar respuesta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1180,
+        200
+      ],
+      "parameters": {
+        "jsCode": "// Separa la línea SUGERENCIAS y arma la respuesta que espera la página\nconst sessionId = $('Validar mensaje').first().json.sessionId;\nlet texto = String($input.first().json.output || '').trim();\nlet sugerencias = [];\nconst i = texto.toUpperCase().lastIndexOf('SUGERENCIAS:');\nif (i >= 0) {\n  sugerencias = texto.slice(i + 12).split('|').map(s => s.replace(/[*_`]/g, '').trim()).filter(Boolean).slice(0, 3);\n  texto = texto.slice(0, i).trim();\n}\nif (!sugerencias.length) sugerencias = ['Resumen de cobranza del mes', 'Principales deudores', 'Contactos nuevos por WhatsApp'];\nif (!texto) texto = 'No pude generar una respuesta. Intenta de nuevo.';\nreturn [{ json: { reply: texto, respuesta: texto, sugerencias, fuentes: ['Supabase · Colegio 360', 'n8n · flujo 11'], session_id: sessionId } }];"
+      }
+    }
+  ],
+  "connections": {
+    "Mensaje del panel": {
+      "main": [
+        [
+          {
+            "node": "Validar mensaje",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar mensaje": {
+      "main": [
+        [
+          {
+            "node": "¿Mensaje válido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Mensaje válido?": {
+      "main": [
+        [
+          {
+            "node": "Asistente administrativo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rechazar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memoria del panel": {
+      "ai_memory": [
+        [
+          {
+            "node": "Asistente administrativo",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resumen de cobranza": {
+      "ai_tool": [
+        [
+          {
+            "node": "Asistente administrativo",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar familia": {
+      "ai_tool": [
+        [
+          {
+            "node": "Asistente administrativo",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detalle de familia": {
+      "ai_tool": [
+        [
+          {
+            "node": "Asistente administrativo",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar acuerdo de pago": {
+      "ai_tool": [
+        [
+          {
+            "node": "Asistente administrativo",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar pago": {
+      "ai_tool": [
+        [
+          {
+            "node": "Asistente administrativo",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contactos nuevos": {
+      "ai_tool": [
+        [
+          {
+            "node": "Asistente administrativo",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modelo Claude": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Asistente administrativo",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Asistente administrativo": {
+      "main": [
+        [
+          {
+            "node": "Preparar respuesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar respuesta": {
+      "main": [
+        [
+          {
+            "node": "Responder al panel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,420 @@
+{
+  "name": "09 · Reporte individual del representante",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "reporte-representante",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "2d85153f-7e64-48ed-9285-ff16275d32be",
+      "name": "Pedir reporte",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "1716296c-b227-4157-83b9-59b6bc01e668"
+    },
+    {
+      "parameters": {
+        "jsCode": "function sha256Hex(texto) {\n  const bytes = Array.from(unescape(encodeURIComponent(texto))).map(c => c.charCodeAt(0));\n  const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];\n  const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];\n  const l = bytes.length * 8;\n  bytes.push(0x80);\n  while (bytes.length % 64 !== 56) bytes.push(0);\n  for (let i = 7; i >= 0; i--) bytes.push(i > 3 ? 0 : (l >>> (i * 8)) & 0xff);\n  const r = (x, n) => (x >>> n) | (x << (32 - n));\n  for (let o = 0; o < bytes.length; o += 64) {\n    const w = new Array(64);\n    for (let i = 0; i < 16; i++) w[i] = (bytes[o+4*i] << 24) | (bytes[o+4*i+1] << 16) | (bytes[o+4*i+2] << 8) | bytes[o+4*i+3];\n    for (let i = 16; i < 64; i++) {\n      const s0 = r(w[i-15], 7) ^ r(w[i-15], 18) ^ (w[i-15] >>> 3);\n      const s1 = r(w[i-2], 17) ^ r(w[i-2], 19) ^ (w[i-2] >>> 10);\n      w[i] = (w[i-16] + s0 + w[i-7] + s1) | 0;\n    }\n    let [a, b, c, d, e, f, g, h] = H;\n    for (let i = 0; i < 64; i++) {\n      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;\n      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;\n      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;\n    }\n    H[0]=(H[0]+a)|0; H[1]=(H[1]+b)|0; H[2]=(H[2]+c)|0; H[3]=(H[3]+d)|0; H[4]=(H[4]+e)|0; H[5]=(H[5]+f)|0; H[6]=(H[6]+g)|0; H[7]=(H[7]+h)|0;\n  }\n  return H.map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');\n}\n// Huella SHA-256 de N8N_WEBHOOK_SECRET (el secret no se guarda en el flujo).\nconst HUELLA_SECRET = 'a4927c020d09404ad5e933c43dae205c88f2a3f8a74b3d88f807e9851fb5b9b3';\nconst autorizado = sha256Hex(String($json.headers?.['x-webhook-secret'] ?? '')) === HUELLA_SECRET;\nconst cuerpo = $json.body && typeof $json.body === 'object' ? $json.body : {};\nconst consulta = $json.query && typeof $json.query === 'object' ? $json.query : {};\nconst recibido = cuerpo.codigo ?? consulta.codigo;\nconst codigo = typeof recibido === 'string' ? recibido.trim().toUpperCase() : '';\nconst formato = /^REP-\\d{3,}$/.test(codigo);\nconst error = !autorizado ? 'No autorizado: X-Webhook-Secret inválido o ausente' : (!formato ? 'El código debe tener el formato REP- seguido de al menos tres dígitos.' : '');\nreturn [{json:{codigo, valido: autorizado && formato, error, status: !autorizado ? 401 : 400}}];"
+      },
+      "id": "929eadb3-d2ec-46a5-b542-29b99233b873",
+      "name": "Leer código",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "aa2716c8-c962-43d2-a870-30c5e3bd8595",
+              "leftValue": "={{ $json.valido }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fc66ce5c-c048-411c-aa15-13d4b8bff7ac",
+      "name": "¿Código válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT reporte_representante($1) AS reporte;",
+        "options": {
+          "queryReplacement": "={{ [$json.codigo] }}"
+        }
+      },
+      "id": "f0b83818-5f72-4a8c-a941-9edf813db92e",
+      "name": "Consultar representante",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        880,
+        -100
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "ASh22nsxEYg1vdZY",
+          "name": "Supabase n8n_app"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "a7068ba9-c72f-4838-a5e3-6af2df50ad34",
+              "leftValue": "={{ $json.reporte !== null && $json.reporte !== undefined && $json.reporte !== \"null\" }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e16dfe8e-6d7d-4a1b-adc0-904eceab5e9a",
+      "name": "¿Existe?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1100,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "function sha256Hex(texto) {\n  const bytes = Array.from(unescape(encodeURIComponent(texto))).map(c => c.charCodeAt(0));\n  const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];\n  const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];\n  const l = bytes.length * 8;\n  bytes.push(0x80);\n  while (bytes.length % 64 !== 56) bytes.push(0);\n  for (let i = 7; i >= 0; i--) bytes.push(i > 3 ? 0 : (l >>> (i * 8)) & 0xff);\n  const r = (x, n) => (x >>> n) | (x << (32 - n));\n  for (let o = 0; o < bytes.length; o += 64) {\n    const w = new Array(64);\n    for (let i = 0; i < 16; i++) w[i] = (bytes[o+4*i] << 24) | (bytes[o+4*i+1] << 16) | (bytes[o+4*i+2] << 8) | bytes[o+4*i+3];\n    for (let i = 16; i < 64; i++) {\n      const s0 = r(w[i-15], 7) ^ r(w[i-15], 18) ^ (w[i-15] >>> 3);\n      const s1 = r(w[i-2], 17) ^ r(w[i-2], 19) ^ (w[i-2] >>> 10);\n      w[i] = (w[i-16] + s0 + w[i-7] + s1) | 0;\n    }\n    let [a, b, c, d, e, f, g, h] = H;\n    for (let i = 0; i < 64; i++) {\n      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;\n      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;\n      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;\n    }\n    H[0]=(H[0]+a)|0; H[1]=(H[1]+b)|0; H[2]=(H[2]+c)|0; H[3]=(H[3]+d)|0; H[4]=(H[4]+e)|0; H[5]=(H[5]+f)|0; H[6]=(H[6]+g)|0; H[7]=(H[7]+h)|0;\n  }\n  return H.map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');\n}\nconst institucion = $('Datos de la institución').first().json.institucion;\nlet reporte = $json.reporte;\nif (typeof reporte === 'string') reporte = JSON.parse(reporte);\nconst esc = v => String(v ?? '—').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst dinero = v => '$' + Number(v ?? 0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});\nconst numero = v => Number(v ?? 0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});\nconst ahora = new Date();\nconst partes = Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Guayaquil',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(ahora).filter(p => p.type !== 'literal').map(p => [p.type,p.value]));\nconst fecha = new Intl.DateTimeFormat('es-EC',{timeZone:'America/Guayaquil',dateStyle:'long',timeStyle:'short'}).format(ahora);\nconst fechaCompacta = partes.year + partes.month + partes.day;\nconst verificacion = sha256Hex(JSON.stringify(reporte)).slice(0,16);\nconst tabla = (titulos, filas, monetarias=[], total=null) => `<table><thead><tr>${titulos.map((t,i)=>`<th${monetarias.includes(i)?' class=\"numero\"':''}>${esc(t)}</th>`).join('')}</tr></thead><tbody>${filas.length ? filas.map(f=>`<tr>${f.map((v,i)=>`<td${monetarias.includes(i)?' class=\"numero\"':''}>${esc(v)}</td>`).join('')}</tr>`).join('') : `<tr><td colspan=\"${titulos.length}\">Sin registros</td></tr>`}</tbody>${total ? `<tfoot><tr>${total.map((v,i)=>`<td${monetarias.includes(i)?' class=\"numero\"':''}>${esc(v)}</td>`).join('')}</tr></tfoot>` : ''}</table>`;\nconst estilos = `@page{size:A4;margin:18mm 15mm 20mm 15mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#222;font-size:10pt;line-height:1.42}header{border-bottom:2px solid #18365b;padding-bottom:8px;margin-bottom:15px}.institucion{font-family:Georgia,serif;font-size:15pt;font-weight:bold;color:#18365b}.datos{font-size:8.5pt;color:#444}h1{font-family:Georgia,serif;text-align:center;font-size:14pt;color:#18365b;margin:17px 0}h2{font-size:11pt;color:#18365b;border-bottom:1px solid #aaa;padding-bottom:3px;margin-top:17px}h3{font-size:10pt;margin-bottom:3px}p{margin:5px 0}.metadatos{margin:10px 0}table{width:100%;border-collapse:collapse;margin:7px 0 12px;font-size:9pt}th,td{border:1px solid #aaa;padding:5px;vertical-align:top}th{background:#eceff2;text-align:left}thead{display:table-header-group}tfoot{font-weight:bold;background:#f4f4f4}.numero{text-align:right;white-space:nowrap}tr{break-inside:avoid;page-break-inside:avoid}section{break-inside:avoid;page-break-inside:avoid}.firmas{display:flex;gap:16px;margin-top:38px}.firma{flex:1;text-align:center;border-top:1px solid #333;padding-top:4px;font-size:8.5pt}.aviso{font-size:8.5pt}.verificacion{font-size:8pt;color:#444}`;\nconst cabecera = `<header><div class=\"institucion\">${esc(institucion.nombre)}</div><div class=\"datos\">RUC: ${esc(institucion.ruc)} · ${esc(institucion.direccion)}<br>Teléfono: ${esc(institucion.telefono)} · Correo: ${esc(institucion.correo)}</div></header>`;\nconst pie = folio => `<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\"></head><body style=\"font-family:Arial,sans-serif;font-size:8px;color:#444;width:100%;margin:0 15mm\"><div style=\"border-top:1px solid #aaa;padding-top:4px;display:flex;justify-content:space-between\"><span>${esc(folio)} · Uso interno y autorizado · Confidencial</span><span>Página <span class=\"pageNumber\"></span> de <span class=\"totalPages\"></span></span></div></body></html>`;\nconst binario = (html,footer,fileName) => [{json:{fileName},binary:{files:{data:Buffer.from(html,'utf8').toString('base64'),mimeType:'text/html',fileName:'index.html'},footer:{data:Buffer.from(footer,'utf8').toString('base64'),mimeType:'text/html',fileName:'footer.html'}}}];\nconst confidencial = 'Este documento contiene datos personales y es de uso interno y exclusivo de personas autorizadas. Su tratamiento debe observar la Ley Orgánica de Protección de Datos Personales del Ecuador (Registro Oficial, Quinto Suplemento n.º 459, 26 de mayo de 2021).';\nconst r=reporte.representante, s=reporte.resumen;\nconst folio=`RIR-${r.codigo}-${fechaCompacta}-${partes.hour}${partes.minute}`;\nconst valores=[['Total pagado',dinero(s.total_pagado)],['Total pendiente',dinero(s.total_pendiente)],['Total vencido',dinero(s.total_vencido)],['Cuotas pendientes',s.cuotas_pendientes],['Estudiantes',s.estudiantes]];\nlet secciones=`<section><h2>1. Resumen ejecutivo</h2>${tabla(['Concepto','Valor'],valores,[1])}</section>`;\nsecciones += `<section><h2>2. Datos del representante legal</h2>${tabla(['Dato','Información'],[['Código',r.codigo],['Nombre',r.nombre],['Teléfono',r.telefono],['Correo',r.correo]])}</section>`;\nsecciones += `<h2>3. Información de estudiantes</h2>`;\nfor(const e of reporte.estudiantes){\n const a=e.asistencia, no=e.notas;\n const pagos=e.pagos.map(p=>[p.mes,dinero(p.valor),p.fecha_pago]);\n const faltantes=e.pagos_faltantes.map(p=>[p.mes,dinero(p.valor),p.fecha_vencimiento,p.estado]);\n const suma=xs=>dinero(xs.reduce((s,p)=>s+Number(p.valor||0),0));\n secciones+=`<section><h3>${esc(e.nombre)} (${esc(e.codigo)})</h3><p>Curso y paralelo: ${esc(e.curso)} ${esc(e.paralelo)} · Beca: ${esc(e.beca_porcentaje)}% · Estado: ${esc(e.estado)}</p><p>Necesidad educativa: ${esc(e.necesidad_educativa)}</p><h3>Notas</h3><p>Promedio general: ${esc(no.promedio_general)} · Materias con promedio bajo 7: ${esc(no.materias_bajo_7)}</p>${tabla(['Materia','Docente','Promedio','Última nota'],no.por_materia.map(m=>[m.materia,m.docente,m.promedio,m.ultima_nota]))}<h3>Asistencia</h3>${tabla(['Días','Presentes','Atrasos','Justificadas','Sin justificar','Asistencia %'],[[a.dias_registrados,a.presente,a.atrasos,a.faltas_justificadas,a.faltas_sin_justificar,a.pct_asistencia]])}<h3>Pagos realizados</h3>${tabla(['Mes','Valor','Fecha de pago'],pagos,[1],['Total',suma(e.pagos),''])}<h3>Pagos faltantes</h3>${tabla(['Mes','Valor','Vencimiento','Estado'],faltantes,[1],['Total',suma(e.pagos_faltantes),'',''])}</section>`;\n}\nconst promesas=reporte.promesas;\nsecciones+=`<section><h2>4. Promesas de pago</h2>${tabla(['Estudiante','Mes','Monto','Compromiso','Estado'],promesas.map(p=>[p.estudiante,p.mes,dinero(p.monto),p.fecha_compromiso,p.estado]),[2],['Total','',dinero(promesas.reduce((s,p)=>s+Number(p.monto||0),0)),'',''])}</section>`;\nconst porcentaje=Number(s.total_pendiente)>0 ? numero(100*Number(s.total_vencido)/Number(s.total_pendiente))+'%' : 'no aplicable (sin cartera pendiente)';\nconst asistencia=reporte.estudiantes.filter(e=>e.asistencia.pct_asistencia !== null && Number(e.asistencia.pct_asistencia)<85);\nconst bajo=reporte.estudiantes.filter(e=>Number(e.notas.materias_bajo_7)>0);\nsecciones+=`<section><h2>5. Observaciones</h2><p>Cartera vencida respecto de la cartera pendiente: ${esc(porcentaje)}.</p><p>Estudiantes con asistencia inferior al 85%: ${asistencia.length ? asistencia.map(e=>esc(e.nombre)).join(', ') : 'ninguno con datos disponibles'}.</p><p>Estudiantes con materias cuyo promedio es inferior a 7: ${bajo.length ? bajo.map(e=>`${esc(e.nombre)} (${esc(e.notas.materias_bajo_7)})`).join(', ') : 'ninguno'}.</p></section>`;\nsecciones+=`<section><h2>6. Base legal y confidencialidad</h2><p class=\"aviso\">${esc(confidencial)} Se emite a solicitud de la institución para el representante legal.</p><p class=\"verificacion\">Código de verificación: ${esc(verificacion)} (SHA-256 de los datos del reporte, primeros 16 caracteres).</p></section>`;\nconst firmas=`<div class=\"firmas\"><div class=\"firma\">Elaborado por<br>${esc(institucion.responsable)}</div><div class=\"firma\">Revisado y aprobado por<br>Autoridad institucional</div><div class=\"firma\">Recibí conforme – Representante legal<br>${esc(r.nombre)}</div></div>`;\nconst html=`<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\"><title>Informe individual del representante legal</title><style>${estilos}</style></head><body>${cabecera}<h1>INFORME INDIVIDUAL DEL REPRESENTANTE LEGAL</h1><div class=\"metadatos\"><p><strong>Folio:</strong> ${esc(folio)}</p><p><strong>Fecha y hora de emisión:</strong> ${esc(institucion.ciudad)}, ${esc(fecha)}</p><p><strong>Período:</strong> historial disponible hasta la fecha de emisión.</p></div>${secciones}${firmas}</body></html>`;\nreturn binario(html,pie(folio),`informe-representante-${r.codigo}-${fechaCompacta}.pdf`);"
+      },
+      "id": "5000ac3a-19a8-4f84-9615-dd8e268446c8",
+      "name": "Generar documento",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "binary",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/pdf"
+              },
+              {
+                "name": "Content-Disposition",
+                "value": "=attachment; filename=\"{{ $('Generar documento').first().json.fileName }}\""
+              },
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Expose-Headers",
+                "value": "Content-Disposition"
+              }
+            ]
+          }
+        },
+        "responseDataSource": "set",
+        "inputFieldName": "data"
+      },
+      "id": "169ec37b-6196-4e14-886f-c43134ba5b05",
+      "name": "Responder archivo",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1760,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { error: $json.error } }}",
+        "options": {
+          "responseCode": "={{ $json.status }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "893debff-8c45-4aea-af3f-5496e617fe4a",
+      "name": "Código inválido",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        880,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"error\": \"No se encontró el representante solicitado.\"}",
+        "options": {
+          "responseCode": 404,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "2044f6a7-89b3-4775-914e-e30280279d7f",
+      "name": "Representante no encontrado",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1320,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const institucion = { nombre: 'Unidad Educativa Colegio 360', ruc: '0000000000001', direccion: 'Quito, Ecuador (dato de ejemplo)', telefono: 'Teléfono por definir', correo: 'Correo por definir', responsable: 'Secretaría General', ciudad: 'Quito' };\nreturn [{json: {...$json, institucion}}];"
+      },
+      "id": "3f9857e8-100b-4019-bd15-d424a88922fe",
+      "name": "Datos de la institución",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://gotenberg.railway.internal:3000/forms/chromium/convert/html",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "files",
+              "inputDataFieldName": "files"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "files",
+              "inputDataFieldName": "footer"
+            },
+            {
+              "name": "paperWidth",
+              "value": "8.27"
+            },
+            {
+              "name": "paperHeight",
+              "value": "11.7"
+            },
+            {
+              "name": "marginTop",
+              "value": "0.7"
+            },
+            {
+              "name": "marginBottom",
+              "value": "0.8"
+            },
+            {
+              "name": "marginLeft",
+              "value": "0.6"
+            },
+            {
+              "name": "marginRight",
+              "value": "0.6"
+            },
+            {
+              "name": "printBackground",
+              "value": "true"
+            },
+            {
+              "name": "preferCssPageSize",
+              "value": "true"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "id": "5f4872ad-a03a-4239-afb6-f36462df1150",
+      "name": "Convertir a PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        -200
+      ]
+    }
+  ],
+  "connections": {
+    "Pedir reporte": {
+      "main": [
+        [
+          {
+            "node": "Datos de la institución",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer código": {
+      "main": [
+        [
+          {
+            "node": "¿Código válido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Código válido?": {
+      "main": [
+        [
+          {
+            "node": "Consultar representante",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Código inválido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar representante": {
+      "main": [
+        [
+          {
+            "node": "¿Existe?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Existe?": {
+      "main": [
+        [
+          {
+            "node": "Generar documento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Representante no encontrado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Datos de la institución": {
+      "main": [
+        [
+          {
+            "node": "Leer código",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generar documento": {
+      "main": [
+        [
+          {
+            "node": "Convertir a PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convertir a PDF": {
+      "main": [
+        [
+          {
+            "node": "Responder archivo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Guayaquil"
+  }
+}

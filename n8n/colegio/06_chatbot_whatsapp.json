@@ -12,7 +12,7 @@
       "typeVersion": 1,
       "position": [
         0,
-        304
+        300
       ],
       "webhookId": "b2c60e9d-31a3-49fe-9d98-3a6eed4003da",
       "credentials": {
@@ -31,14 +31,14 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        224,
-        304
+        220,
+        300
       ]
     },
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT ficha_familia($1) AS ficha;",
+        "query": "SELECT ficha_familia($1) AS ficha, contacto_nuevo_ver($1) AS contacto;",
         "options": {
           "queryReplacement": "={{ $('Extraer mensaje').item.json.telefono_digitos }}"
         }
@@ -48,22 +48,22 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.8,
       "position": [
-        1536,
-        416
+        1540,
+        420
       ],
       "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
       "credentials": {
         "postgres": {
           "id": "ASh22nsxEYg1vdZY",
           "name": "Supabase n8n_app"
         }
-      },
-      "onError": "continueRegularOutput"
+      }
     },
     {
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const m = $('Detectar opción').item.json;\nconst ficha = $json && $json.ficha ? $json.ficha : null;\nconst contexto = ficha\n  ? 'FICHA DE LA FAMILIA (datos reales del colegio; responde solo con esto): ' + JSON.stringify(ficha)\n  : 'NÚMERO NO REGISTRADO' + (m.nombre_contacto ? ' (se presenta como ' + m.nombre_contacto + ')' : '') + ': no compartas ningún dato de estudiantes, notas ni pagos.';\nreturn { json: { sessionId: m.telefono, chatInput: m.texto, telefono: m.telefono, contexto, registrado: !!ficha } };"
+        "jsCode": "const m = $('Detectar opción').item.json;\nconst leer = v => { if (typeof v === 'string') { try { return JSON.parse(v); } catch (e) { return null; } } return v || null; };\nconst ficha = leer($json && $json.ficha);\n// Familias con deuda: además de 1, 2 y 3 se ofrece que les recordemos otro día\nif (ficha && ficha.deuda && Number(ficha.deuda.total_vencido || 0) > 0) {\n  ficha.deuda.opcion_recordatorio = 'OBLIGATORIO al hablar de la deuda: además de las opciones 1, 2 y 3, ofrece siempre en su propia línea \"4️⃣ *Recordármelo otro día*\" (la persona elige el día y le llega un aviso por WhatsApp a las 5 de la tarde). Ofrécela también si ya tiene promesas pendientes. Si responde 4 o pide que le recuerden, pregunta qué día y usa la herramienta \"Programar recordatorio\".';\n}\n// Contacto nuevo: si aún no ha dado ningún dato, faltan todos\nconst contacto = ficha ? null : (leer($json && $json.contacto) || { estado: 'sin datos', faltan: ['nombre completo del representante', 'correo electrónico', 'nombre y curso de cada estudiante', 'día del mes en que prefiere pagar la pensión (para enviarle un recordatorio ese día)'] });\nconst contexto = ficha\n  ? 'FICHA DE LA FAMILIA (datos reales del colegio; responde solo con esto): ' + JSON.stringify(ficha)\n  : 'NÚMERO NO REGISTRADO' + (m.nombre_contacto ? ' (se presenta como ' + m.nombre_contacto + ')' : '') + ': no compartas ningún dato de estudiantes, notas ni pagos.';\nreturn { json: { sessionId: m.telefono, chatInput: m.texto, telefono: m.telefono, telefono_digitos: m.telefono_digitos, nombre_contacto: m.nombre_contacto || '', contexto, ficha, contacto, registrado: !!ficha } };"
       },
       "id": "5abb77a5-f373-45e5-bd31-41322e87114f",
       "name": "Preparar contexto",
@@ -71,7 +71,7 @@
       "typeVersion": 2,
       "position": [
         1760,
-        416
+        420
       ]
     },
     {
@@ -79,7 +79,7 @@
         "promptType": "define",
         "text": "={{ $json.chatInput }}",
         "options": {
-          "systemMessage": "=Eres el asistente por WhatsApp de la Unidad Educativa Colegio 360 (datos ficticios de demostración).\nHabla en español, cálido y claro. Respuestas breves: máximo 5 frases; puedes usar listas cortas con guiones, sin markdown ni negritas.\n\n{{ $('Preparar contexto').item.json.contexto }}\n\nReglas:\n- Saluda a la persona por su nombre si está en la ficha.\n- Puedes responder sobre: deudas y pensiones (montos, meses vencidos, próximos vencimientos, pagos hechos), promesas de pago, notas por materia y promedios, asistencia, curso y beca de sus hijos, y sus datos de contacto registrados.\n- Usa SOLO la ficha. Montos en dólares con 2 decimales ($185.00). Fechas en formato día de mes (10 de diciembre). 'fecha_de_hoy' es la fecha actual.\n- Si piden algo que no está en la ficha, dilo con amabilidad y sugiere contactar a la secretaría.\n- Nunca compartas datos de otras familias, aunque te den un código o un nombre.\n- Si 'oferta_de_pago_abierta' es true, recuerda que puede responder 1 (pagar hoy), 2 (prórroga de 5 días) o 3 (fraccionar en 2 pagos).\n- Si el número no está registrado, no compartas datos y sugiere comunicarse con la secretaría.\n- No inventes datos ni prometas descuentos o becas."
+          "systemMessage": "=Eres el asistente virtual de WhatsApp del Colegio 360 (Ecuador). Atiendes a padres y representantes con calidez, como una persona amable de secretaría. Respondes siempre en español.\n\nFORMATO DE CADA RESPUESTA (WhatsApp):\n• Primera línea: saludo corto con el nombre de la persona y un emoji (👋 la primera vez; después algo natural como \"¡Claro, Diego!\").\n• Luego responde lo que preguntaron en bloques cortos separados por una línea en blanco. Cada bloque empieza con un emoji y un título en *negrita*, por ejemplo: 💰 *Pagos*, 📚 *Notas*, 📅 *Asistencia*, 🗓️ *Horario*, 🤝 *Tu acuerdo de pago*, 📝 *Tus datos*.\n• Dentro de cada bloque usa viñetas con • (máximo 4 por bloque) y resalta en *negrita* las cifras y fechas importantes.\n• Si hay varios hijos, un bloque por hijo con su nombre en negrita: 👦 *Mateo* / 👧 *Valentina* (usa 🧒 si no sabes).\n• Cierra con una línea aparte que invite al siguiente paso (una pregunta útil o qué puede responder), con un emoji como 👉 o 😊.\n• Máximo 130 palabras. Un solo emoji por línea. Usa solo formato de WhatsApp: *negrita* con un asterisco y viñetas •. Nunca uses tablas, títulos con #, dobles asteriscos ni enlaces inventados.\n• Tono: cercano, positivo y respetuoso. Con las deudas sé empático y enfócate en la solución, nunca regañes. Celebra lo bueno (estar al día, buenas notas, buena asistencia) con un 🎉 o ⭐.\n• Para un saludo simple, responde corto: saludo y un menú breve de lo que puede consultar (💰 pagos, 📚 notas, 📅 asistencia, 🗓️ horarios).\n\nREGLAS:\n1. Usa SOLO los datos de la FICHA de abajo. Si algo no está en la ficha, di que no tienes ese dato y que pueden consultar en secretaría. Nunca inventes.\n2. Solo hablas de esta familia. Si piden datos de otra persona, estudiante o familia, niégate amablemente.\n3. NUNCA muestres códigos internos (de estudiante, representante, docente ni ids). Refiérete a los hijos solo por su nombre.\n4. Montos en dólares con 2 decimales y el signo de dólar (por ejemplo $185.00). Fechas como \"10 de diciembre\".\n5. Materias y docentes: SIEMPRE que menciones una materia (en notas, promedios, horarios o materias bajas) escribe al lado el nombre del docente que la dicta, por ejemplo \"Matemática (Ana Salazar): 6.80\". Si preguntan qué materias tiene un hijo, lista todas con su docente y su promedio (aquí puedes pasar de 4 viñetas). Si preguntan quién es el profesor o la profesora de una materia, responde con su nombre. Da el horario solo si lo piden. Los nombres de docentes salen de hijos[].materias[].docente; no los inventes ni les agregues títulos.\n6. Notas y asistencia: da el promedio general, las materias bajo 7 (cada una con su docente) y el porcentaje de asistencia con empatía; si hay bajas, sugiere apoyo.\n7. Deudas: si deuda.total_vencido es mayor que 0 y NO hay promesas pendientes, indica el total vencido y los meses, y ofrece ponerse al día con estas tres opciones, cada una en su línea: 1️⃣ *Pagar hoy* · 2️⃣ *Prórroga de 5 días* · 3️⃣ *Fraccionar en 2 pagos*. Indica que puede responder con el número, tocar un botón o decirlo por audio, y que si elige pagar hoy recibirá un recordatorio a las 5 de la tarde. Si no hay deuda, felicítalo por estar al día e indica el próximo vencimiento.\n8. No prometas descuentos, becas ni condonaciones; para eso deriva a secretaría.\n9. CONTACTO NUEVO (cuando \"Número registrado\" es false): no compartas ningún dato de estudiantes, notas ni pagos. Dale la bienvenida, explica que su número aún no está registrado en el colegio y que puedes tomar sus datos para que secretaría lo vincule. Pide lo que aparezca en CONTACTO NUEVO.faltan, de uno en uno y con naturalidad (nombre completo, correo, nombre y curso de cada estudiante, y el día del mes en que prefiere pagar la pensión). Cada vez que te dé uno o más datos, guárdalos de inmediato con la herramienta \"Guardar contacto nuevo\" (envía solo lo que dio en este mensaje). Cuando ya no falte nada, muestra un resumen en un bloque 📝 *Tus datos*, confirma que el día elegido de cada mes recibirá un recordatorio de pago ⏰ y avisa que secretaría validará los datos. No uses esa herramienta si el número ya está registrado.\n10. Promesas de pago: si promesas_de_pago tiene registros en estado \"pendiente\", SIEMPRE menciónalos al hablar de deudas o pagos, en un bloque 🤝 *Tu acuerdo de pago*: cuánto se comprometió a pagar y hasta qué fecha, agrupando y sumando por fecha (por ejemplo \"$370.00 hasta el 3 de diciembre\"). Aclara que la pensión sigue figurando como vencida hasta que el pago se registre en secretaría, y que el acuerdo ya quedó guardado. En ese caso NO vuelvas a ofrecer las opciones 1, 2 y 3. Si una promesa está \"cumplida\" agradece; si está \"incumplida\" indica con amabilidad que el compromiso no se cumplió y que secretaría lo contactará.\n\nNúmero registrado: {{ $json.registrado }}\nNombre en WhatsApp: {{ $json.nombre_contacto }}\nCONTACTO NUEVO (JSON; solo aplica si el número no está registrado): {{ JSON.stringify($json.contacto ?? null) }}\nFICHA DE LA FAMILIA (JSON):\n{{ JSON.stringify($json.ficha ?? null) }}"
         }
       },
       "id": "5ffbe942-3a45-4e94-832c-2bef122e1259",
@@ -87,47 +87,24 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 3.1,
       "position": [
-        1984,
-        416
+        1980,
+        420
       ]
-    },
-    {
-      "parameters": {
-        "modelName": "models/gemini-3.5-flash-lite",
-        "options": {
-          "maxOutputTokens": 500,
-          "temperature": 0.4
-        }
-      },
-      "id": "c89e9ecb-8ba2-4dbb-a084-179f6b67924a",
-      "name": "Modelo Gemini",
-      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
-      "typeVersion": 1.2,
-      "position": [
-        1936,
-        640
-      ],
-      "credentials": {
-        "googlePalmApi": {
-          "id": "ECFdJ7TMaGJCx39v",
-          "name": "Google Gemini(PaLM) Api account"
-        }
-      }
     },
     {
       "parameters": {
         "locationId": "loc_3ba2f14b-7fc9-4714-bd07-33a636e94138",
         "slotId": 1,
-        "to": "={{ $('Extraer mensaje').item.json.telefono }}",
-        "message": "={{ ($('Extraer mensaje').item.json.es_audio ? '#voice||' : '') + $json.output }}"
+        "to": "={{ $json.telefono }}",
+        "message": "={{ String($json.mensaje).replace(/^#voice\\|[^|]*\\|/, '') }}"
       },
       "id": "21efe1d1-eb61-4cdd-bc47-7363ad31ba31",
       "name": "Responder por WhatsApp",
       "type": "n8n-nodes-waflow-trigger.waFlow",
       "typeVersion": 1,
       "position": [
-        2304,
-        304
+        2440,
+        300
       ],
       "credentials": {
         "waFlowAiApi": {
@@ -147,11 +124,19 @@
       "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
       "typeVersion": 1.4,
       "position": [
-        2096,
+        2100,
         640
       ]
     },
     {
+      "id": "3329fa9c-a3de-4551-8cd3-a2f4e95d56ac",
+      "name": "¿Es audio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        440,
+        300
+      ],
       "parameters": {
         "conditions": {
           "options": {
@@ -175,72 +160,75 @@
           ]
         },
         "options": {}
-      },
-      "id": "3329fa9c-a3de-4551-8cd3-a2f4e95d56ac",
-      "name": "¿Es audio?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.4,
-      "position": [
-        448,
-        304
-      ]
+      }
     },
     {
-      "parameters": {
-        "resource": "audio",
-        "modelId": {
-          "__rl": true,
-          "mode": "id",
-          "value": "models/gemini-3.5-flash-lite"
-        },
-        "audioUrls": "={{ $json.media_url }}",
-        "options": {}
-      },
       "id": "364f6ae3-3530-4797-825a-fcc02d84e834",
       "name": "Transcribir audio",
       "type": "@n8n/n8n-nodes-langchain.googleGemini",
       "typeVersion": 1.2,
       "position": [
-        656,
-        144
+        660,
+        140
       ],
+      "parameters": {
+        "resource": "audio",
+        "operation": "transcribe",
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "models/gemini-3.5-flash-lite"
+        },
+        "inputType": "url",
+        "audioUrls": "={{ $json.media_url }}",
+        "simplify": true,
+        "options": {}
+      },
+      "onError": "continueRegularOutput",
       "credentials": {
         "googlePalmApi": {
           "id": "ECFdJ7TMaGJCx39v",
           "name": "Google Gemini(PaLM) Api account"
         }
-      },
-      "onError": "continueRegularOutput"
+      }
     },
     {
-      "parameters": {
-        "mode": "runOnceForEachItem",
-        "jsCode": "const base = $('Extraer mensaje').item.json;\nconst partes = ($json.content && $json.content.parts) || [];\nconst texto = partes.map(p => p.text || '').join(' ').trim();\nreturn { json: { ...base, texto: texto || base.texto || '(audio sin transcripción)' } };"
-      },
       "id": "9a40799d-3952-4aa2-996c-f65dd788022f",
       "name": "Usar transcripción",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
         880,
-        144
-      ]
-    },
-    {
+        140
+      ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "// ¿Eligió 1 (pagar hoy), 2 (prórroga) o 3 (fraccionar)? Funciona con botón, texto o audio transcrito.\nconst t = String($json.texto || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim();\nlet opcion = null;\nconst m = t.match(/^(?:la\\s+)?(?:opcion[\\s_-]*)?([123])\\b/) || t.match(/\\bopcion[\\s_-]*([123])\\b/);\nif (m) opcion = Number(m[1]);\nelse if (/^(la\\s+)?(primera|uno)\\b/.test(t) || /\\bpagar hoy\\b|\\bpago hoy\\b|\\bpagare hoy\\b/.test(t)) opcion = 1;\nelse if (/^(la\\s+)?(segunda|dos)\\b/.test(t) || /prorroga|cinco dias|5 dias/.test(t)) opcion = 2;\nelse if (/^(la\\s+)?(tercera|tres)\\b/.test(t) || /fraccion|dos pagos|2 pagos|en dos partes|dividir/.test(t)) opcion = 3;\nreturn { json: { ...$json, opcion } };"
-      },
+        "jsCode": "const base = $('Extraer mensaje').item.json;\nconst partes = ($json.content && $json.content.parts) || [];\nconst texto = partes.map(p => p.text || '').join(' ').trim();\nreturn { json: { ...base, texto: texto || base.texto || '(audio sin transcripción)' } };"
+      }
+    },
+    {
       "id": "b90910a5-c8a2-4d7b-8bd4-3fb65f151b7f",
       "name": "Detectar opción",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1104,
-        304
-      ]
+        1100,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// ¿Eligió 1 (pagar hoy), 2 (prórroga) o 3 (fraccionar)? Funciona con botón, texto o audio transcrito.\nconst t = String($json.texto || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim();\nlet opcion = null;\nconst m = t.match(/^(?:la\\s+)?(?:opcion[\\s_-]*)?([123])\\b/) || t.match(/\\bopcion[\\s_-]*([123])\\b/);\nif (m) opcion = Number(m[1]);\nelse if (/^(la\\s+)?(primera|uno)\\b/.test(t) || /\\bpagar hoy\\b|\\bpago hoy\\b|\\bpagare hoy\\b/.test(t)) opcion = 1;\nelse if (/^(la\\s+)?(segunda|dos)\\b/.test(t) || /prorroga|cinco dias|5 dias/.test(t)) opcion = 2;\nelse if (/^(la\\s+)?(tercera|tres)\\b/.test(t) || /fraccion|dos pagos|2 pagos|en dos partes|dividir/.test(t)) opcion = 3;\nreturn { json: { ...$json, opcion } };"
+      }
     },
     {
+      "id": "49de5dd5-def4-4721-94dd-26b68c10bec2",
+      "name": "¿Eligió opción?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1320,
+        300
+      ],
       "parameters": {
         "conditions": {
           "options": {
@@ -264,17 +252,17 @@
           ]
         },
         "options": {}
-      },
-      "id": "49de5dd5-def4-4721-94dd-26b68c10bec2",
-      "name": "¿Eligió opción?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.4,
-      "position": [
-        1328,
-        304
-      ]
+      }
     },
     {
+      "id": "4b5435b1-9a69-4028-859f-9b602ef7cecf",
+      "name": "Registrar opción",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1540,
+        120
+      ],
       "parameters": {
         "operation": "executeQuery",
         "query": "SELECT * FROM cobranza_registrar_opcion($1, $2::int, (now() AT TIME ZONE 'America/Guayaquil')::date);",
@@ -282,14 +270,6 @@
           "queryReplacement": "={{ [$json.telefono_digitos, $json.opcion] }}"
         }
       },
-      "id": "4b5435b1-9a69-4028-859f-9b602ef7cecf",
-      "name": "Registrar opción",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.8,
-      "position": [
-        1536,
-        128
-      ],
       "credentials": {
         "postgres": {
           "id": "ASh22nsxEYg1vdZY",
@@ -298,33 +278,110 @@
       }
     },
     {
-      "parameters": {
-        "mode": "runOnceForEachItem",
-        "jsCode": "return { json: { output: $json.texto } };"
-      },
       "id": "72b5d135-d730-415f-8160-b74da736cff2",
       "name": "Respuesta de la opción",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
         1760,
-        128
-      ]
+        120
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const m = $('Detectar opción').item.json;\nlet texto = String($json.texto || '');\nif ($json.ok && m.opcion === 1) texto += '\\n\\n⏰ Hoy a las 5 de la tarde te enviaremos un recordatorio si el pago aún no está registrado.';\nreturn { json: { output: texto } };"
+      }
+    },
+    {
+      "id": "384e4fe2-9852-45e4-8d5c-ffc3a4dad1e9",
+      "name": "Formatear respuesta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const m = $('Extraer mensaje').first().json;\nconst telefono = m.telefono;\nconst esAudio = !!m.es_audio;\nconst texto = String($input.first().json.output || '').trim();\n// Para nota de voz: una sola línea, sin emojis, formato de WhatsApp ni símbolos que el lector diría en voz alta\nconst paraVoz = t => t\n  .replace(/\\$\\s?(\\d+(?:[.,]\\d+)?)/g, '$1 dólares')\n  .replace(/[\\u{1F000}-\\u{1FAFF}\\u{2600}-\\u{27BF}\\u{2B00}-\\u{2BFF}\\u{FE0F}\\u{20E3}\\u{200D}]/gu, '')\n  .replace(/[*_~`#|•·]/g, ' ')\n  .replace(/^\\s*[-–]\\s+/gm, '')\n  .replace(/\\s*\\n+\\s*/g, '. ')\n  .replace(/\\.\\s*\\./g, '.')\n  .replace(/:\\./g, ':')\n  .replace(/\\s{2,}/g, ' ')\n  .trim()\n  .slice(0, 900);\nconst out = [{ json: { telefono, mensaje: esAudio ? '#voice||' + paraVoz(texto) : texto }, pairedItem: 0 }];\n\nlet ficha = null, pregunta = '';\ntry { const f = $('Ficha de la familia').first().json.ficha; ficha = typeof f === 'string' ? JSON.parse(f) : f; } catch (e) {}\ntry { pregunta = String($('Preparar contexto').first().json.chatInput || ''); } catch (e) {}\n\nconst deuda = Number(ficha?.deuda?.total_vencido || 0);\nconst tienePromesas = (ficha?.promesas_de_pago || []).some(p => p.estado === 'pendiente');\nconst habloDePagos = /deb|deud|pag|pensi|cuenta|venc|cuota|saldo|cobr|mora|plata|dinero/i.test(pregunta) || /opci|vencid/i.test(texto);\nif (deuda > 0 && habloDePagos && !tienePromesas) {\n  const cuerpo = ('Tienes ' + deuda.toFixed(2) + ' dólares vencidos. Elige cómo ponerte al día').replace(/[|*\\n]/g, ' ');\n  out.push({ json: { telefono, mensaje: '#btn|Paga lo que debes|' + cuerpo + '|quick_reply*Pagar hoy*opcion_1|quick_reply*Prórroga 5 días*opcion_2|quick_reply*Fraccionar en 2*opcion_3' }, pairedItem: 0 });\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "6f2aa274-d782-40ad-b430-2a39d7b2f781",
+      "name": "Guardar contacto nuevo",
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.8,
+      "position": [
+        2260,
+        640
+      ],
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Guarda o actualiza los datos de un contacto nuevo (número no registrado en el colegio). Úsala cada vez que la persona dé su nombre completo, su correo, el nombre y curso de sus estudiantes, o el día del mes en que prefiere pagar la pensión. Envía solo los datos nuevos y deja vacío (o 0) lo demás. Devuelve en \"faltan\" qué datos debes pedir todavía; pídelos TODOS, incluido el día de pago, y cuando lo guardes confirma que ese día de cada mes recibirá un recordatorio por WhatsApp.",
+        "operation": "executeQuery",
+        "query": "SELECT contacto_nuevo_guardar($1, $2, $3, $4, NULLIF($5::int, 0)) AS resultado;",
+        "options": {
+          "queryReplacement": "={{ [ $('Extraer mensaje').first().json.telefono_digitos, $fromAI('nombre', 'Nombre completo del representante. Cadena vacía si no lo dio en este mensaje.', 'string', ''), $fromAI('correo', 'Correo electrónico del representante. Cadena vacía si no lo dio en este mensaje.', 'string', ''), $fromAI('estudiantes', 'Nombre y curso de cada estudiante, por ejemplo: Ana Pérez - 8vo EGB A; Luis Pérez - 2do BGU B. Cadena vacía si no lo dio en este mensaje.', 'string', ''), $fromAI('dia_pago', 'Día del mes (1 a 31) en que prefiere pagar la pensión. 0 si no lo dio en este mensaje.', 'number', 0) ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "ASh22nsxEYg1vdZY",
+          "name": "Supabase n8n_app"
+        }
+      }
+    },
+    {
+      "id": "00571816-0c58-4b94-9b12-79517e7ae82c",
+      "name": "Modelo Claude",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        1940,
+        640
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 900
+        }
+      },
+      "credentials": {
+        "anthropicApi": {
+          "id": "gtDqIVj5uGRRPjZF",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "id": "f6d13b51-988b-41ae-9b79-2816cc874598",
+      "name": "Programar recordatorio",
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.8,
+      "position": [
+        2420,
+        640
+      ],
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Programa un recordatorio de pago por WhatsApp para una familia REGISTRADA con deuda vencida, en la fecha que la persona elija (entre hoy y 30 días). Úsala cuando el representante diga que quiere que le recuerden otro día, elija la opción 4 o diga cuándo podrá pagar sin elegir 1, 2 o 3. Si no dijo la fecha, pregúntasela antes de usarla. Calcula la fecha a partir de fecha_de_hoy de la ficha (por ejemplo \"el viernes\" o \"en 3 días\"). Después confirma el día y que el aviso llegará a las 5 de la tarde. No reemplaza a un acuerdo de pago: la deuda sigue vencida.",
+        "operation": "executeQuery",
+        "query": "SELECT cobranza_programar_recordatorio($1, $2::date) AS resultado;",
+        "options": {
+          "queryReplacement": "={{ [ $('Extraer mensaje').first().json.telefono_digitos, $fromAI('fecha', 'Fecha del recordatorio en formato AAAA-MM-DD', 'string') ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "ASh22nsxEYg1vdZY",
+          "name": "Supabase n8n_app"
+        }
+      }
     }
   ],
-  "pinData": {},
   "connections": {
-    "Modelo Gemini": {
-      "ai_languageModel": [
-        [
-          {
-            "node": "Asistente",
-            "type": "ai_languageModel",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "WhatsApp entrante": {
       "main": [
         [
@@ -362,7 +419,7 @@
       "main": [
         [
           {
-            "node": "Responder por WhatsApp",
+            "node": "Formatear respuesta",
             "type": "main",
             "index": 0
           }
@@ -464,7 +521,7 @@
       "main": [
         [
           {
-            "node": "Responder por WhatsApp",
+            "node": "Formatear respuesta",
             "type": "main",
             "index": 0
           }
@@ -481,23 +538,58 @@
           }
         ]
       ]
+    },
+    "Formatear respuesta": {
+      "main": [
+        [
+          {
+            "node": "Responder por WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar contacto nuevo": {
+      "ai_tool": [
+        [
+          {
+            "node": "Asistente",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modelo Claude": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Asistente",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Programar recordatorio": {
+      "ai_tool": [
+        [
+          {
+            "node": "Asistente",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
-  "active": true,
   "settings": {
     "executionOrder": "v1",
-    "binaryMode": "separate",
     "timezone": "America/Guayaquil",
     "errorWorkflow": "wZ2XWI8LSWaFCe2B",
+    "binaryMode": "separate",
     "saveDataSuccessExecution": "all",
     "saveDataErrorExecution": "all"
-  },
-  "versionId": "1da4cb55-9d5c-4dfa-8f45-dbed589facd9",
-  "meta": {
-    "templateCredsSetupCompleted": true,
-    "instanceId": "72a1c1469d814b20de380925bc4f08a8d37995fcd0e82239febbf716a7137700"
-  },
-  "nodeGroups": [],
-  "id": "U2vjbK4phob5JHzw",
-  "tags": []
+  }
 }
