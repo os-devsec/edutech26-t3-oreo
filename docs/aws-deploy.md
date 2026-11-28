@@ -191,7 +191,7 @@ https://api.tudominio.com/api/v1/radar/calculate
 
 con el header `Authorization: Bearer <INTERNAL_API_TOKEN>`. Lo mismo para los endpoints `/api/pensiones/por-vencer` y `/api/notificaciones` si los usan otros flujos.
 
-Los botones “Generar reporte general/individual” siguen deshabilitados con etiqueta `n8n · pendiente`; cuando los conectes, el contrato está en `docs/radar-permanencia.md`.
+Para los botones “Generar reporte general/individual”: importa `n8n/colegio/08_reporte_radar.json`, levanta Gotenberg junto a n8n y define en `src/.env` de la EC2 `N8N_REPORT_WEBHOOK_URL` y `N8N_WEBHOOK_SECRET`. Pasos en `src/docs/radar-permanencia.md` §6 y `n8n/README.md`.
 
 ## 4. Checklist de verificación
 

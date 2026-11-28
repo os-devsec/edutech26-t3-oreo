@@ -1,109 +1,92 @@
-# n8n · Workflows de automatización
+# n8n · Workflows de Colegio 360
 
-Workflows de **Modo Retención**. Orquestan el radar nocturno, la negociación por WhatsApp y el reporte de beca; la API decide y persiste.
+n8n orquesta todo lo programado y conversacional: el radar nocturno, los recordatorios y acuerdos de pago por WhatsApp, el chatbot de familias y los reportes PDF. Las reglas de negocio no viven aquí: están en funciones SQL de Supabase o en la API, y n8n solo las llama.
 
-> **Estado:** los workflows `01`–`04` de la versión anterior (recordatorios, webhook de pagos, validación de contrato y chatbot) se eliminaron. Los `05`–`07` están diseñados pero **aún no exportados** como JSON. Este README es su contrato.
-
-> **Importante:** los JSON no deben incluir credenciales. Cada workflow usa variables de entorno o credenciales configuradas en tu instancia de n8n. No pegues claves reales en los archivos.
+> Los JSON no incluyen credenciales. Al importarlos, n8n te pide asignar cada credencial en tu instancia.
 
 ---
 
 ## Workflows
 
-| Archivo (pendiente) | Disparador | Qué hace |
-| --- | --- | --- |
-| `05-radar-permanencia.json` | Cron diario, 02:00 `America/Guayaquil` | Llama a `POST /api/radar/ejecutar`. La API lee `v_riesgo_permanencia` y hace upsert de `CASO_PERMANENCIA`. |
-| `06-negociador-cobranza.json` | Cron diario 09:00 **+** webhook `POST /webhook/whatsapp-cobranza` | Oferta las tres salidas, clasifica la respuesta con LLM y crea promesas en la API. |
-| `07-reporte-beca.json` | Webhook `POST /webhook/reporte-beca` | Recibe el contexto del caso, redacta el diagnóstico con LLM y devuelve la propuesta a la API. |
-
----
-
-## Contrato de datos
-
-La API del colegio debe respetar estos campos para que los workflows funcionen sin cambios.
-
-| Endpoint | Método | Body / respuesta esperada |
-| --- | --- | --- |
-| `/api/radar/ejecutar` | POST | `{ "casos_creados", "casos_actualizados", "casos_cerrados" }` |
-| `/api/casos?con_mora=true&sin_conversacion=true` | GET | `{ "casos": [{ "caso_id", "representante_codigo", "nivel", "puntaje_riesgo", "monto_vencido", "telefono" }] }` |
-| `/api/casos/:id/conversaciones` | POST | `{ "conversacion_id", "plantilla" }` |
-| `/api/conversaciones/:id/respuestas` | POST | Body `{ "intencion", "monto", "fecha", "resumen_ia" }` → `{ "promesas": [...] }` |
-| `/api/promesas/:id/cumplir` | POST | `{ "promesa_id", "estado" }` |
-| `/api/promesas/:id/incumplir` | POST | `{ "promesa_id", "estado", "escalado" }` |
-| `/api/notificaciones` | POST | `{ "representante_codigo", "caso_id", "canal", "plantilla", "estado" }` |
-| `/webhook/reporte-beca` | POST | Recibe `{ caso, estudiantes, pensiones, promesas, asistencia, notas }` y devuelve `{ "narrativa", "porcentaje_sugerido", "meses", "ingreso_en_riesgo", "costo_beca" }` |
-
-### Intenciones que clasifica el workflow 06
-
-| `intencion` | Efecto en la API |
-| --- | --- |
-| `pagar_hoy` | Una promesa por el total, con fecha de hoy |
-| `fraccionar_2` | Dos promesas por la mitad; fechas propuestas por la familia |
-| `prorroga_5` | Una promesa por el total, a 5 días |
-| `sin_acuerdo` | Cierra la conversación; el caso queda para gestión humana |
-
-La API valida las reglas (máximo 2 promesas, suma ≤ deuda, prórroga ≤ 5 días) y rechaza lo que no cumpla.
-
----
-
-## Variables de entorno de n8n
-
-| Variable | Uso |
-| --- | --- |
-| `APP_URL` | URL base de la API (ej. `http://localhost:8000`). |
-| `INTERNAL_API_TOKEN` | Token para llamar a la API interna. |
-| `N8N_WEBHOOK_SECRET` | Secreto compartido que valida los webhooks entrantes. |
-| `WHATSAPP_API_URL` | `https://graph.facebook.com/v21.0` |
-| `WHATSAPP_PHONE_NUMBER_ID` | ID del número de WhatsApp Business. |
-| `WHATSAPP_ACCESS_TOKEN` | Token de acceso de Meta. |
-| `OPENAI_API_KEY` | Clave del proveedor de LLM (workflows 06 y 07). |
-| `OPENAI_CHAT_MODEL` | Modelo para clasificar intención y redactar el reporte. |
-
-En n8n Cloud, usa **Variables** o credenciales; el acceso a `$env` puede estar restringido. En self-hosted, `$env` funciona si expones las variables al contenedor.
-
----
-
-## Webhooks
-
-| Workflow | Método | Ruta local | Ruta de producción |
+| Archivo | Disparador | Qué hace | Estado |
 | --- | --- | --- | --- |
-| Cobranza (respuestas) | POST | `http://localhost:5678/webhook/whatsapp-cobranza` | `https://n8n.tudominio.com/webhook/whatsapp-cobranza` |
-| Reporte de beca | POST | `http://localhost:5678/webhook/reporte-beca` | `https://n8n.tudominio.com/webhook/reporte-beca` |
+| [`06_radar_permanencia_diario.json`](06_radar_permanencia_diario.json) | Todos los días, 05:00 | Llama a `POST /api/v1/radar/calculate` con el token interno. La API recalcula el puntaje de cada familia. | Listo |
+| [`colegio/07_cobranza_programada.json`](colegio/07_cobranza_programada.json) | Todos los días, 08:00 + webhook `POST /webhook/cobranza-simular` | Llama a `cobranza_del_dia(fecha)`, envía los mensajes del día por WaFloW y marca cada notificación. | En producción |
+| [`colegio/06_chatbot_whatsapp.json`](colegio/06_chatbot_whatsapp.json) | Mensaje entrante de WaFloW | Si la familia elige 1, 2 o 3, registra la promesa con `cobranza_registrar_opcion`. Si no, responde con Gemini usando solo `ficha_familia(teléfono)`. Entiende audios. | En producción |
+| [`colegio/08_reporte_radar.json`](colegio/08_reporte_radar.json) | Webhook `POST /webhook/reporte-radar`, llamado por la API | Según `tipo` consulta los datos generales o los de un `representante_codigo`, arma el HTML, lo convierte a PDF con Gotenberg y lo devuelve. | Listo para importar |
+| Asistente de datos del panel | Webhook de chat | Responde preguntas de administración sobre la cartera. | Por crear (guía en [`docs/n8n-reportes-y-chat.md`](../docs/n8n-reportes-y-chat.md)) |
 
-En producción, usa HTTPS, dominio propio y restringe el acceso por IP o red privada cuando sea posible.
+> Hay dos workflows con número 06: el del radar (carpeta raíz) y el del chatbot (`colegio/`). Son independientes.
+
+Diagramas de cada flujo: [`docs/flujos.md`](../docs/flujos.md). Detalle de la cobranza y del chatbot: [`colegio/README.md`](colegio/README.md).
 
 ---
 
-## Importar (cuando existan los JSON)
+## Cómo se conectan
 
-1. Levanta n8n (`npx n8n` o Docker; ver el README principal).
-2. Abre `http://localhost:5678`.
-3. **Workflows → Import from File** y selecciona cada JSON de `05`–`07`.
-4. Revisa los nodos marcados con `⚠️` o con valores de ejemplo.
-5. Configura las variables de entorno (sección anterior).
-6. Activa los workflows cuando las credenciales estén listas.
+```mermaid
+flowchart LR
+    subgraph n8n
+        R["06 · Radar<br/>05:00"]
+        C["07 · Cobranza<br/>08:00"]
+        B["06 · Chatbot"]
+        P["08 · Reporte PDF"]
+    end
+    API["API FastAPI"]
+    DB[("Supabase<br/>rol n8n_app")]
+    WA["WaFloW"]
+    GEM["Gemini"]
+    GOT["Gotenberg"]
+
+    R -->|"POST /api/v1/radar/calculate"| API
+    API -->|"POST webhook"| P
+    C -->|"cobranza_del_dia()"| DB
+    C --> WA
+    WA --> B
+    B -->|"cobranza_registrar_opcion()<br/>ficha_familia()"| DB
+    B <--> GEM
+    B --> WA
+    P --> DB
+    P --> GOT
+```
+
+---
+
+## Credenciales y configuración
+
+| Credencial / dato | Dónde se usa | Notas |
+| --- | --- | --- |
+| **Supabase n8n_app** (Postgres) | 06 Chatbot, 07, 08 | Host del pooler de Supabase, puerto 5432, base `postgres`, usuario `n8n_app.<ref>`, SSL require |
+| **API WHATS** (WaFloW) | 06 Chatbot, 07 | Envío y recepción de WhatsApp |
+| **Google Gemini** | 06 Chatbot | Asistente y transcripción de audio |
+| **Header Auth** `X-Webhook-Secret` | 08 | Mismo valor que `N8N_WEBHOOK_SECRET` en la API |
+| URL de la API + `INTERNAL_API_TOKEN` | 06 Radar | Edita la URL del nodo HTTP (hoy `http://api:8000`, el nombre del contenedor local) |
+| URL de Gotenberg | 08 | Nodo *HTML a PDF (Gotenberg)*, por defecto `http://gotenberg:3000` |
+| `MODO_DEMO`, `PERMITIDOS`, `NOTAS_DE_VOZ` | 07 | Nodo *Configuración*: limita la demo a la familia `REP-900` y a números permitidos |
+
+En n8n Cloud o con `N8N_BLOCK_ENV_ACCESS_IN_NODE=true`, `$env` no está disponible: usa credenciales o edita el valor en el nodo.
+
+---
+
+## Importar
+
+1. Abre n8n y ve a **Workflows → Import from File**.
+2. Importa cada JSON de la tabla.
+3. Asigna las credenciales de la sección anterior en los nodos que lo pidan.
+4. Ajusta las URLs (API en el 06 Radar y Gotenberg en el 08).
+5. Prueba la cobranza con `POST /webhook/cobranza-simular {"fecha": "2026-12-10"}` y `MODO_DEMO = true` antes de activar el envío real.
+6. Activa los workflows. Zona horaria: `America/Guayaquil`.
+
+Para versionar cambios: en n8n, menú `···` del workflow → **Download**, y guarda el JSON en esta carpeta.
 
 ---
 
 ## Seguridad
 
-- **No** incrustes claves en los nodos. Usa credenciales de n8n o variables de entorno.
-- **Valida** el secreto del webhook. En producción, usa HMAC SHA-256 del cuerpo crudo.
-- **Consentimiento:** el workflow 06 no envía nada si la API responde `sin_consentimiento`.
-- **Plantillas de WhatsApp:** los nombres (`oferta_pago`, `promesa_registrada`, `pago_confirmado`) son ejemplos. Debes crearlas y aprobarlas en Meta.
+- **No** incrustes claves en los nodos. Usa credenciales de n8n.
+- **Permisos mínimos:** el rol `n8n_app` solo escribe en las tablas de cobranza y seguimiento, y RLS está activo en todas las tablas.
+- **El webhook del reporte** exige `X-Webhook-Secret`; solo la API lo conoce. El navegador nunca llama a n8n para reportes.
+- **La IA no decide:** el chatbot conversa; las promesas, montos y fechas los crea la función SQL con sus reglas.
 - **Datos:** usa solo el dataset sintético en la demo. No envíes datos reales de menores a un LLM sin base legal y acuerdo de tratamiento.
-- **Logs:** no loguees tokens, teléfonos completos ni el contenido de las conversaciones.
-- **La IA no decide:** clasifica y redacta; la API aplica las reglas y el humano aprueba la beca.
-
----
-
-## Checklist de adaptación
-
-- [ ] Exportar los JSON `05`–`07` a esta carpeta.
-- [ ] Reemplazar `APP_URL` por la URL real de la API.
-- [ ] Configurar `INTERNAL_API_TOKEN` y `N8N_WEBHOOK_SECRET`.
-- [ ] Crear las plantillas de WhatsApp y ajustar sus nombres/parámetros.
-- [ ] Configurar la credencial del proveedor de LLM.
-- [ ] Ajustar la zona horaria a `America/Guayaquil` (02:00 radar, 09:00 ofertas).
-- [ ] Probar con `DEMO_MODE=true` antes de enviar mensajes reales.
-- [ ] Revisar la licencia de n8n para el uso previsto (Sustainable Use License).
+- **Logs:** no registres tokens, teléfonos completos ni el contenido de las conversaciones.
+- Revisa la licencia de n8n para el uso previsto (Sustainable Use License).
