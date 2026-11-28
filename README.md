@@ -102,6 +102,13 @@ n8n activa el plan de cobros y mensajes
 - Los webhooks se validan con secreto compartido; en producción se reemplaza por HMAC con el cuerpo crudo.
 - Todo dato del prototipo es sintético. No se cargan datos reales de menores.
 
+## Radar de Permanencia
+
+El MVP de seguimiento familiar usa una API FastAPI independiente, un panel React
+con TypeScript y las tablas escolares existentes de PostgreSQL. La guía de
+configuración, fórmula inicial y comandos está en
+[`src/api/radar_permanencia/README.md`](src/api/radar_permanencia/README.md).
+
 ## Cómo correrlo
 
 ### Requisitos

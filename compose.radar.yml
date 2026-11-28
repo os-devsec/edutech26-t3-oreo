@@ -1,0 +1,48 @@
+services:
+  radar-api:
+    build:
+      context: ./src
+      dockerfile: api/radar_permanencia/Dockerfile
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      DATABASE_URL: ${DATABASE_URL:?Configura DATABASE_URL en el .env local}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
+    ports:
+      - "127.0.0.1:8001:8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/ready', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  radar-web:
+    build:
+      context: ./src/web
+      dockerfile: Dockerfile
+    environment:
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
+      NGINX_ENVSUBST_FILTER: ^INTERNAL_API_TOKEN$
+    depends_on:
+      radar-api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5173:80"
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:2.49.8
+    profiles: ["automation"]
+    environment:
+      TZ: America/Guayaquil
+      GENERIC_TIMEZONE: America/Guayaquil
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:-}
+    depends_on:
+      radar-api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5678:5678"
+    volumes:
+      - n8n_data:/home/node/.n8n
+
+volumes:
+  n8n_data:
