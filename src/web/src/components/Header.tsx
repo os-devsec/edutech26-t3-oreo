@@ -60,9 +60,8 @@ export function Header() {
           .
         </h1>
         <p className="max-w-xl text-[15px] leading-relaxed text-ink-soft">
-          Acuerdos de pago, señales de permanencia y nuevos registros de cada
-          familia en un solo lugar. Órbita propone; una persona del colegio
-          decide.
+          Acuerdos de pago y señales de permanencia de cada familia en un solo
+          lugar. Órbita propone; una persona del colegio decide.
         </p>
       </div>
     </header>
