@@ -26,3 +26,6 @@ Workflows en producción (n8n 2.49.8 en Railway). El resto se archivó en n8n.
 - **API WHATS** (WaFloW), **Google Gemini(PaLM) Api account**.
 
 Para versionar los workflows: en n8n, menú `···` del workflow → **Download**, y guarda el JSON en esta carpeta.
+
+## Reiniciar la demo
+Para volver a dejar a la familia de prueba (Diego Ruiz, `REP-900`) como deudora (octubre y noviembre vencidos, $740.00, sin promesas ni conversaciones), ejecuta `supabase/colegio/10_reiniciar_demo.sql` en el SQL Editor de Supabase. La auditoría no se borra; se agrega un registro del reinicio.
