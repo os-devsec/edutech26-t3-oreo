@@ -1,0 +1,219 @@
+{
+  "name": "07 · Cobranza programada",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "0bdff8dc-4743-40a5-aefc-69eaed94ec53",
+      "name": "Todos los días 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cobranza-simular",
+        "options": {}
+      },
+      "id": "76f226e4-3272-4496-9b19-4ec9d1476e3b",
+      "name": "Simular fecha (demo)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        224
+      ],
+      "webhookId": "986ee783-2c6d-48e8-abc7-e56d81bacc39"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== Configuración de la cobranza =====\nconst MODO_DEMO = true;                 // true = solo trabaja con la familia de prueba\nconst FAMILIA_DEMO = 'REP-900';          // Diego Ruiz (sujeto de pruebas)\nconst PERMITIDOS = ['593987392750'];     // solo estos números reciben WhatsApp de verdad\nconst NOTAS_DE_VOZ = true;               // usa #voice de WaFloW (requiere ElevenLabs en WaFloW)\n// Fecha: la de hoy en Ecuador, o la que envíes al webhook de demo: {\"fecha\": \"2026-12-05\"}\nconst b = $json.body || {};\nconst hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Guayaquil' });\nconst fecha = /^\\d{4}-\\d{2}-\\d{2}$/.test(b.fecha || '') ? b.fecha : hoy;\nreturn [{ json: { fecha, solo_representante: MODO_DEMO ? FAMILIA_DEMO : '', permitidos: PERMITIDOS, notas_de_voz: NOTAS_DE_VOZ } }];"
+      },
+      "id": "7588be16-8d82-488d-ae21-b6497b5ec085",
+      "name": "Configuración",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM cobranza_del_dia($1::date, NULLIF($2, ''));",
+        "options": {
+          "queryReplacement": "={{ [$json.fecha, $json.solo_representante] }}"
+        }
+      },
+      "id": "66008ceb-d0eb-4eb4-84d3-ce6ac5415eb3",
+      "name": "Reglas del día",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        480,
+        112
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "ASh22nsxEYg1vdZY",
+          "name": "Supabase n8n_app"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Solo los números permitidos reciben WhatsApp; el resto queda como notificación 'pendiente' (simulada)\nconst cfg = $('Configuración').first().json;\nconst limpiar = s => String(s).replace(/[|*]/g, ' ').replace(/\\s+/g, ' ').trim();   // #btn no admite | ni * ni saltos de línea\nconst out = [];\nfor (const item of $input.all()) {\n  const d = String(item.json.telefono_whatsapp || '').replace(/\\D/g, '');\n  const permitido = cfg.permitidos.some(p => d.endsWith(String(p).replace(/\\D/g, '').slice(-9)));\n  if (!permitido) continue;\n  let mensaje;\n  if (item.json.tipo === 'opciones_10') {\n    const intro = limpiar(String(item.json.texto).split('\\n')[0]);\n    mensaje = '#btn|Pensión pendiente|' + intro + ' Elige una opción (o escribe 1, 2 o 3):'\n      + '|quick_reply*Pagar hoy*opcion_1|quick_reply*Prórroga 5 días*opcion_2|quick_reply*Fraccionar en 2*opcion_3';\n  } else {\n    mensaje = (cfg.notas_de_voz && item.json.voz) ? '#voice||' + item.json.texto : item.json.texto;\n  }\n  out.push({ json: { ...item.json, mensaje } });\n}\nreturn out;"
+      },
+      "id": "a307355f-b5cb-4de5-bc6e-f5aef1e036a4",
+      "name": "Preparar envío",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "locationId": "loc_3ba2f14b-7fc9-4714-bd07-33a636e94138",
+        "slotId": 1,
+        "to": "={{ $json.telefono_whatsapp }}",
+        "message": "={{ $json.mensaje }}"
+      },
+      "id": "083aa20c-fe52-4fc7-9caa-588168af92d2",
+      "name": "Enviar por WhatsApp",
+      "type": "n8n-nodes-waflow-trigger.waFlow",
+      "typeVersion": 1,
+      "position": [
+        960,
+        112
+      ],
+      "credentials": {
+        "waFlowAiApi": {
+          "id": "ZfKHB2GBKbfjIncj",
+          "name": "API WHATS"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT cobranza_marcar_notificacion($1::bigint, $2::boolean);",
+        "options": {
+          "queryReplacement": "={{ [$('Preparar envío').item.json.notificacion_id, !$json.error] }}"
+        }
+      },
+      "id": "0987857c-c523-454a-954d-7580aa282adf",
+      "name": "Marcar notificación",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1200,
+        112
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "ASh22nsxEYg1vdZY",
+          "name": "Supabase n8n_app"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Todos los días 08:00": {
+      "main": [
+        [
+          {
+            "node": "Configuración",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simular fecha (demo)": {
+      "main": [
+        [
+          {
+            "node": "Configuración",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuración": {
+      "main": [
+        [
+          {
+            "node": "Reglas del día",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reglas del día": {
+      "main": [
+        [
+          {
+            "node": "Preparar envío",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar envío": {
+      "main": [
+        [
+          {
+            "node": "Enviar por WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar por WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Marcar notificación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "America/Guayaquil",
+    "errorWorkflow": "wZ2XWI8LSWaFCe2B"
+  },
+  "versionId": "a7944e20-ff31-4a58-a5c0-dbc418bc7141",
+  "meta": {
+    "instanceId": "72a1c1469d814b20de380925bc4f08a8d37995fcd0e82239febbf716a7137700"
+  },
+  "nodeGroups": [],
+  "id": "NCkVlJ8wRKwYYyZG",
+  "tags": []
+}

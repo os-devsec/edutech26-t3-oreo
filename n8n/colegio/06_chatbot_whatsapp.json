@@ -1,0 +1,503 @@
+{
+  "name": "06 · Chatbot WhatsApp",
+  "nodes": [
+    {
+      "parameters": {
+        "locationId": "loc_3ba2f14b-7fc9-4714-bd07-33a636e94138",
+        "slotId": 1
+      },
+      "id": "fdb63458-6b70-499b-b85b-277756f1c990",
+      "name": "WhatsApp entrante",
+      "type": "n8n-nodes-waflow-trigger.waFlowTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        304
+      ],
+      "webhookId": "b2c60e9d-31a3-49fe-9d98-3a6eed4003da",
+      "credentials": {
+        "waFlowAiApi": {
+          "id": "ZfKHB2GBKbfjIncj",
+          "name": "API WHATS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Formato de WaFloW: { contact: {phone, name}, message: {text, type, fromMe, mediaUrl, mimeType} }\nconst PERMITIDOS = [];   // vacío = cualquiera (dígitos con código de país)\nconst out = [];\nfor (const item of $input.all()) {\n  const b = item.json.body && typeof item.json.body === 'object' ? item.json.body : item.json;\n  const contacto = b.contact || {}; const mensaje = b.message || {};\n  if (mensaje.fromMe === true) continue;\n  if (JSON.stringify(contacto).includes('@g.us') || contacto.isGroup === true) continue;\n  const digitos = String(contacto.phone || '').replace(/@.*/, '').replace(/\\D/g, '');\n  const texto = String(mensaje.text || mensaje.body || mensaje.caption || mensaje.selectedDisplayText || mensaje.buttonText || mensaje.title || mensaje.selectedButtonId || mensaje.buttonId || mensaje.selectedId || '').trim();\n  const tipo = String(mensaje.type || '').toLowerCase(); const mime = String(mensaje.mimeType || '');\n  const esAudio = tipo.includes('audio') || tipo.includes('ptt') || mime.startsWith('audio');\n  const mediaUrl = mensaje.mediaUrl || '';\n  if (!digitos || (!texto && !(esAudio && mediaUrl))) continue;\n  if (PERMITIDOS.length && !PERMITIDOS.some(p => digitos.endsWith(String(p).replace(/\\D/g, '').slice(-9)))) continue;\n  out.push({ json: { telefono: '+' + digitos, telefono_digitos: digitos, texto, nombre_contacto: String(contacto.name || '').trim(), es_audio: esAudio && !!mediaUrl, media_url: mediaUrl } });\n}\nreturn out;"
+      },
+      "id": "3e7a73bb-eb22-42c7-a76f-0e5d9ba2594c",
+      "name": "Extraer mensaje",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT ficha_familia($1) AS ficha;",
+        "options": {
+          "queryReplacement": "={{ $('Extraer mensaje').item.json.telefono_digitos }}"
+        }
+      },
+      "id": "d6bad29a-03d7-45d5-9097-a05c9940d1c6",
+      "name": "Ficha de la familia",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1536,
+        416
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "ASh22nsxEYg1vdZY",
+          "name": "Supabase n8n_app"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const m = $('Detectar opción').item.json;\nconst ficha = $json && $json.ficha ? $json.ficha : null;\nconst contexto = ficha\n  ? 'FICHA DE LA FAMILIA (datos reales del colegio; responde solo con esto): ' + JSON.stringify(ficha)\n  : 'NÚMERO NO REGISTRADO' + (m.nombre_contacto ? ' (se presenta como ' + m.nombre_contacto + ')' : '') + ': no compartas ningún dato de estudiantes, notas ni pagos.';\nreturn { json: { sessionId: m.telefono, chatInput: m.texto, telefono: m.telefono, contexto, registrado: !!ficha } };"
+      },
+      "id": "5abb77a5-f373-45e5-bd31-41322e87114f",
+      "name": "Preparar contexto",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}",
+        "options": {
+          "systemMessage": "=Eres el asistente por WhatsApp de la Unidad Educativa Colegio 360 (datos ficticios de demostración).\nHabla en español, cálido y claro. Respuestas breves: máximo 5 frases; puedes usar listas cortas con guiones, sin markdown ni negritas.\n\n{{ $('Preparar contexto').item.json.contexto }}\n\nReglas:\n- Saluda a la persona por su nombre si está en la ficha.\n- Puedes responder sobre: deudas y pensiones (montos, meses vencidos, próximos vencimientos, pagos hechos), promesas de pago, notas por materia y promedios, asistencia, curso y beca de sus hijos, y sus datos de contacto registrados.\n- Usa SOLO la ficha. Montos en dólares con 2 decimales ($185.00). Fechas en formato día de mes (10 de diciembre). 'fecha_de_hoy' es la fecha actual.\n- Si piden algo que no está en la ficha, dilo con amabilidad y sugiere contactar a la secretaría.\n- Nunca compartas datos de otras familias, aunque te den un código o un nombre.\n- Si 'oferta_de_pago_abierta' es true, recuerda que puede responder 1 (pagar hoy), 2 (prórroga de 5 días) o 3 (fraccionar en 2 pagos).\n- Si el número no está registrado, no compartas datos y sugiere comunicarse con la secretaría.\n- No inventes datos ni prometas descuentos o becas."
+        }
+      },
+      "id": "5ffbe942-3a45-4e94-832c-2bef122e1259",
+      "name": "Asistente",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1984,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "maxOutputTokens": 500,
+          "temperature": 0.4
+        }
+      },
+      "id": "c89e9ecb-8ba2-4dbb-a084-179f6b67924a",
+      "name": "Modelo Gemini",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1936,
+        640
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "ECFdJ7TMaGJCx39v",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "locationId": "loc_3ba2f14b-7fc9-4714-bd07-33a636e94138",
+        "slotId": 1,
+        "to": "={{ $('Extraer mensaje').item.json.telefono }}",
+        "message": "={{ ($('Extraer mensaje').item.json.es_audio ? '#voice||' : '') + $json.output }}"
+      },
+      "id": "21efe1d1-eb61-4cdd-bc47-7363ad31ba31",
+      "name": "Responder por WhatsApp",
+      "type": "n8n-nodes-waflow-trigger.waFlow",
+      "typeVersion": 1,
+      "position": [
+        2304,
+        304
+      ],
+      "credentials": {
+        "waFlowAiApi": {
+          "id": "ZfKHB2GBKbfjIncj",
+          "name": "API WHATS"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Preparar contexto').item.json.sessionId }}",
+        "contextWindowLength": 10
+      },
+      "id": "819152a2-2189-42de-bed4-26c22219ca95",
+      "name": "Memoria",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        2096,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "788c1963-f1f6-4393-8b3c-fe4a4fa4d591",
+              "leftValue": "={{ $json.es_audio }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3329fa9c-a3de-4551-8cd3-a2f4e95d56ac",
+      "name": "¿Es audio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        448,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "models/gemini-3.5-flash-lite"
+        },
+        "audioUrls": "={{ $json.media_url }}",
+        "options": {}
+      },
+      "id": "364f6ae3-3530-4797-825a-fcc02d84e834",
+      "name": "Transcribir audio",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        656,
+        144
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "ECFdJ7TMaGJCx39v",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const base = $('Extraer mensaje').item.json;\nconst partes = ($json.content && $json.content.parts) || [];\nconst texto = partes.map(p => p.text || '').join(' ').trim();\nreturn { json: { ...base, texto: texto || base.texto || '(audio sin transcripción)' } };"
+      },
+      "id": "9a40799d-3952-4aa2-996c-f65dd788022f",
+      "name": "Usar transcripción",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// ¿Eligió 1 (pagar hoy), 2 (prórroga) o 3 (fraccionar)? Funciona con botón, texto o audio transcrito.\nconst t = String($json.texto || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim();\nlet opcion = null;\nconst m = t.match(/^(?:la\\s+)?(?:opcion[\\s_-]*)?([123])\\b/) || t.match(/\\bopcion[\\s_-]*([123])\\b/);\nif (m) opcion = Number(m[1]);\nelse if (/^(la\\s+)?(primera|uno)\\b/.test(t) || /\\bpagar hoy\\b|\\bpago hoy\\b|\\bpagare hoy\\b/.test(t)) opcion = 1;\nelse if (/^(la\\s+)?(segunda|dos)\\b/.test(t) || /prorroga|cinco dias|5 dias/.test(t)) opcion = 2;\nelse if (/^(la\\s+)?(tercera|tres)\\b/.test(t) || /fraccion|dos pagos|2 pagos|en dos partes|dividir/.test(t)) opcion = 3;\nreturn { json: { ...$json, opcion } };"
+      },
+      "id": "b90910a5-c8a2-4d7b-8bd4-3fb65f151b7f",
+      "name": "Detectar opción",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1104,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "2bf5bfb9-b537-458c-bc18-5f778b965555",
+              "leftValue": "={{ !!$json.opcion }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "49de5dd5-def4-4721-94dd-26b68c10bec2",
+      "name": "¿Eligió opción?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1328,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM cobranza_registrar_opcion($1, $2::int, (now() AT TIME ZONE 'America/Guayaquil')::date);",
+        "options": {
+          "queryReplacement": "={{ [$json.telefono_digitos, $json.opcion] }}"
+        }
+      },
+      "id": "4b5435b1-9a69-4028-859f-9b602ef7cecf",
+      "name": "Registrar opción",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1536,
+        128
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "ASh22nsxEYg1vdZY",
+          "name": "Supabase n8n_app"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "return { json: { output: $json.texto } };"
+      },
+      "id": "72b5d135-d730-415f-8160-b74da736cff2",
+      "name": "Respuesta de la opción",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        128
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Modelo Gemini": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Asistente",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp entrante": {
+      "main": [
+        [
+          {
+            "node": "Extraer mensaje",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extraer mensaje": {
+      "main": [
+        [
+          {
+            "node": "¿Es audio?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar contexto": {
+      "main": [
+        [
+          {
+            "node": "Asistente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Asistente": {
+      "main": [
+        [
+          {
+            "node": "Responder por WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memoria": {
+      "ai_memory": [
+        [
+          {
+            "node": "Asistente",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Es audio?": {
+      "main": [
+        [
+          {
+            "node": "Transcribir audio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detectar opción",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcribir audio": {
+      "main": [
+        [
+          {
+            "node": "Usar transcripción",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Usar transcripción": {
+      "main": [
+        [
+          {
+            "node": "Detectar opción",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detectar opción": {
+      "main": [
+        [
+          {
+            "node": "¿Eligió opción?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Eligió opción?": {
+      "main": [
+        [
+          {
+            "node": "Registrar opción",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ficha de la familia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar opción": {
+      "main": [
+        [
+          {
+            "node": "Respuesta de la opción",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respuesta de la opción": {
+      "main": [
+        [
+          {
+            "node": "Responder por WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ficha de la familia": {
+      "main": [
+        [
+          {
+            "node": "Preparar contexto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "America/Guayaquil",
+    "errorWorkflow": "wZ2XWI8LSWaFCe2B",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "versionId": "1da4cb55-9d5c-4dfa-8f45-dbed589facd9",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "72a1c1469d814b20de380925bc4f08a8d37995fcd0e82239febbf716a7137700"
+  },
+  "nodeGroups": [],
+  "id": "U2vjbK4phob5JHzw",
+  "tags": []
+}
