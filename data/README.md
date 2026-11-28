@@ -189,13 +189,14 @@ Usa un nodo **Read Binary File** o **HTTP Request** para leer los CSV y un nodo 
 
 ## Uso en el proyecto
 
-| Módulo | Archivos que usa |
+| Capa | Archivos que usa |
 | --- | --- |
-| Matrícula | `estudiantes.csv`, `docentes.csv` |
-| Contratos | `estudiantes.csv` (datos del estudiante y representante) |
-| Cobros | `pensiones.csv` |
-| Dashboard | `estudiantes.csv`, `notas.csv`, `asistencia.csv`, `pensiones.csv` |
-| Horarios | `horarios.csv`, `docentes.csv` |
-| Chatbot | `pensiones.csv`, `notas.csv`, `horarios.csv` (contexto del estudiante) |
+| Radar de permanencia | `estudiantes.csv`, `asistencia.csv`, `notas.csv`, `pensiones.csv` |
+| Negociador de cobranza | `pensiones.csv` |
+| Reporte y propuesta de beca | `estudiantes.csv`, `notas.csv`, `asistencia.csv`, `pensiones.csv` |
+| Dashboard | los cuatro anteriores |
+| Sin uso en el MVP | `docentes.csv`, `horarios.csv` (se conservan en el dataset) |
+
+> El dataset **no** trae nombre, teléfono ni correo del representante: solo `representante_codigo`. El cargador debe generar valores ficticios deterministas para completar `representante` (por ejemplo, `0990000XXX` y `repXXX@demo.test`). No se inventan datos de personas reales.
 
 > Para la demo, usa `DEMO_MODE=true` y datos sintéticos. Nunca apuntes la demo a una base con datos reales.

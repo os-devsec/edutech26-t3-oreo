@@ -2,9 +2,9 @@
 
 > **Qué es este documento:** la declaración transparente de qué herramientas de IA se usaron, para qué, qué produjeron y quién las revisó. Incluye tanto la IA usada para construir el repositorio como la IA que forma parte del producto.
 
-**Proyecto:** Colegio 360 · `edutech26-t3-oreo`
+**Proyecto:** Colegio 360 · Modo Retención · `edutech26-t3-oreo`
 **Equipo:** 3 · Oreo
-**Última actualización:** 2026-11-27
+**Última actualización:** 2026-11-28
 
 ---
 
@@ -12,12 +12,12 @@
 
 | Herramienta | Dónde se usó | Para qué | Estado |
 | --- | --- | --- | --- |
-| **OpenCode + DeepSeek V4.1 Flash Free** | Repositorio (documentación y assets) | Crear la estructura, redactar la documentación base, generar el diagrama, el pitch y los workflows de ejemplo de n8n. | Usado el 2026-11-27 · revisión humana pendiente |
-| **API de LLM (proveedor a definir; ej. OpenAI)** | Producto | Validar contratos firmados (multimodal) y responder el chatbot de padres con contexto del estudiante. | Integración planificada / prototipo |
+| **OpenCode + DeepSeek V4.1 Flash Free** | Repositorio (documentación y diseño) | Reestructurar la solución a Modo Retención, redactar la documentación base y documentar el modelo de datos. | Usado el 2026-11-28 · revisión humana pendiente |
+| **API de LLM (proveedor a definir; ej. OpenAI)** | Producto | Clasificar la intención de la respuesta de una familia en la conversación de cobranza y redactar el diagnóstico del reporte de permanencia. | Integración planificada / prototipo |
 | **ChatGPT / Claude / Copilot / Gemini** | Desarrollo | _Completar si el equipo usó alguna de estas herramientas._ | _Pendiente de declarar_ |
 | **n8n AI nodes** | Automatización | _No se usaron; la IA se invoca por HTTP desde el backend._ | No aplica |
 
-**Regla del equipo:** la IA **asiste**, no decide. Ningún contrato se aprueba, ninguna familia se rechaza y ningún dato se envía a un proveedor sin revisión humana y sin una base legal.
+**Regla del equipo:** la IA **asiste**, no decide. Ninguna beca se aprueba, ninguna familia se marca como retirada y ningún mensaje se envía sin reglas de negocio y revisión humana.
 
 ---
 
@@ -25,15 +25,13 @@
 
 | Fecha | Herramienta | Tarea | Entrada / prompt (resumen) | Salida | Revisión humana |
 | --- | --- | --- | --- | --- | --- |
-| 2026-11-27 | OpenCode (DeepSeek V4.1 Flash Free) | Estructura del repositorio | "Crea la estructura: README, PRIOR_WORK, AI_USAGE, LICENSE, .env.example, docs, n8n, data, src" | Carpetas y archivos base | ⏳ Pendiente |
-| 2026-11-27 | OpenCode (DeepSeek V4.1 Flash Free) | Documentación | "README con problema, usuario, solución, cómo correrlo y equipo; PRIOR_WORK; AI_USAGE" | `README.md`, `PRIOR_WORK.md`, `AI_USAGE.md` | ⏳ Pendiente |
-| 2026-11-27 | OpenCode (DeepSeek V4.1 Flash Free) | Diagrama de arquitectura | "Diagrama de la solución: portal, n8n, pagos, WhatsApp, IA, base de datos" | `docs/arquitectura.png` | ⏳ Pendiente |
-| 2026-11-27 | OpenCode (DeepSeek V4.1 Flash Free) | Pitch del Show and Tell | "Presentación de 7 slides: problema, usuario, solución, flujo, impacto, roadmap" | `docs/pitch.pdf` | ⏳ Pendiente |
-| 2026-11-27 | OpenCode (DeepSeek V4.1 Flash Free) | Workflows de n8n | "Workflows importables para recordatorios, webhook de pagos, validación de contrato y chatbot" | `n8n/*.json` | ⏳ Pendiente de probar con credenciales |
-| _Completar_ | API de LLM | Validación de contrato | _Prompt de sistema en la sección 5_ | Veredicto JSON con observaciones | _Humano aprueba el contrato_ |
-| _Completar_ | API de LLM | Chatbot de padres | _Prompt de sistema en la sección 5_ | Respuesta al representante | _Escalamiento a secretaría_ |
+| 2026-11-27 | OpenCode (DeepSeek V4.1 Flash Free) | Estructura y documentación inicial | "README, PRIOR_WORK, AI_USAGE, .env.example, docs, n8n, data, src" | Carpetas y archivos base | ⏳ Pendiente |
+| 2026-11-28 | OpenCode (DeepSeek V4.1 Flash Free) | Rediseño a Modo Retención | "Radar de permanencia, negociador de cobranza, becas con ROI; ERD nuevo" | `README.md`, `docs/modelo-datos.md`, `src/README.md`, `n8n/README.md` | ⏳ Pendiente |
+| 2026-11-28 | OpenCode (DeepSeek V4.1 Flash Free) | Limpieza del repositorio | "Elimina la pasarela y los workflows viejos" | Módulo `pasarela`, `integrations/pagos` y workflows `01`–`04` eliminados | ✅ Revisado |
+| _Completar_ | API de LLM | Clasificación de intención | _Prompt de la sección 5.1_ | `{ intencion, confianza }` | _La API valida reglas_ |
+| _Completar_ | API de LLM | Redacción del reporte | _Prompt de la sección 5.2_ | Narrativa del caso | _Humano aprueba la beca_ |
 
-> **Cómo completar:** agrega una fila por cada uso relevante de IA durante el evento, incluyendo autocompletado, generación de código, diseño, textos del pitch o análisis de datos. Si una herramienta se usó solo para una duda puntual, indícalo.
+> **Cómo completar:** agrega una fila por cada uso relevante de IA durante el evento, incluyendo autocompletado, generación de código, diseño, textos del pitch o análisis de datos.
 
 ---
 
@@ -41,17 +39,17 @@
 
 ### Sí hizo
 
-- Propuso la estructura del repositorio y redactó borradores de documentación.
-- Generó el diagrama de arquitectura y el PDF del pitch a partir de la descripción del equipo.
-- Escribió workflows de n8n de ejemplo, listos para importar y adaptar.
-- En el producto: extrae campos de un contrato firmado, marca observaciones y redacta respuestas del chatbot.
+- Reestructuró la propuesta de producto y redactó la documentación.
+- Documentó el modelo de datos y las reglas de negocio.
+- En el producto: clasifica la intención de una respuesta de WhatsApp y redacta el diagnóstico de un caso de permanencia.
 
 ### No hizo
 
 - ❌ **No generó el dataset.** Fue provisto por la organización, con semilla fija y licencia CC0.
-- ❌ **No tomó decisiones de negocio** sobre precios, cobranza o matrícula.
-- ❌ **No aprobó contratos de forma autónoma.** El veredicto es una sugerencia; el personal administrativo decide.
-- ❌ **No sustituye asesoría legal.** La validación verifica firma, legibilidad y coincidencia de datos, no validez jurídica.
+- ❌ **No calcula el puntaje de riesgo.** Ese cálculo vive en la vista SQL `v_riesgo_permanencia` para ser auditable.
+- ❌ **No aprueba becas ni condonaciones.** Propone; el personal administrativo decide.
+- ❌ **No envía mensajes.** La API valida consentimiento y reglas; n8n ejecuta el envío.
+- ❌ **No sustituye asesoría legal ni financiera.**
 - ❌ **No usó datos reales** de estudiantes, representantes ni menores.
 - ❌ **No se entrenó ni ajustó** un modelo con datos del colegio.
 
@@ -61,64 +59,67 @@
 
 | Riesgo | Ejemplo | Mitigación |
 | --- | --- | --- |
-| **Alucinación** | La IA "lee" una firma que no existe o inventa un dato del contrato. | Salida JSON estricta, campos `null` cuando no se puede leer, confianza mínima y revisión humana obligatoria. |
-| **Error de OCR** | Un PDF escaneado en baja calidad produce nombres incorrectos. | Validar contra los datos del formulario, pedir nueva carga si la confianza es baja y permitir corrección manual. |
-| **Prompt injection** | Un texto dentro del contrato intenta cambiar las instrucciones del modelo. | Separar instrucciones de contenido, limitar herramientas del modelo, validar la salida con esquema y no ejecutar acciones directamente. |
-| **Fuga de datos personales** | Enviar el contrato completo a un proveedor de IA sin necesidad. | Minimizar datos, redactar campos sensibles, usar acuerdos de tratamiento de datos y almacenar el PDF solo en el storage del colegio. |
-| **Sesgo** | El chatbot responde distinto según el nombre o género del estudiante. | Evaluar con casos sintéticos diversos, revisar respuestas y no usar atributos protegidos en las decisiones. |
-| **Costo** | Cada contrato o mensaje consume tokens. | Caché de respuestas frecuentes, modelos pequeños para clasificación, límites por usuario y monitoreo de consumo. |
-| **Dependencia del proveedor** | Cambiar de LLM implica reescribir prompts. | Capa de abstracción en `src/ai/`, prompts versionados y salida estructurada independiente del proveedor. |
-| **Falsa sensación de seguridad** | "La IA lo aprobó, entonces está bien". | La interfaz muestra "sugerencia de IA" y exige confirmación humana con registro de auditoría. |
+| **Alucinación** | El reporte inventa un motivo o una cifra que no está en los datos. | La narrativa se redacta **solo** con el contexto entregado; las cifras las calcula la API, no el modelo. |
+| **Clasificación errónea** | Una respuesta se interpreta como "fraccionar" cuando la familia dijo otra cosa. | Salida JSON estricta, confianza mínima, confirmación de la promesa y posibilidad de corregir en el dashboard. |
+| **Prompt injection** | Un mensaje de WhatsApp intenta cambiar las instrucciones del clasificador. | Separar instrucciones de contenido, limitar la salida a un enum y no ejecutar acciones directamente desde el modelo. |
+| **Fuga de datos personales** | Enviar el historial completo de la familia a un proveedor de IA sin necesidad. | Minimizar datos (sin teléfono ni cédula), redactar campos sensibles y usar acuerdos de tratamiento. |
+| **Sesgo** | El tono o la propuesta cambia según el nombre o el género del estudiante. | No incluir atributos protegidos en el prompt; evaluar con casos sintéticos diversos. |
+| **Costo** | Cada respuesta y cada reporte consume tokens. | Caché de intenciones frecuentes, modelo pequeño para clasificar y límites por caso. |
+| **Dependencia del proveedor** | Cambiar de LLM implica reescribir prompts. | Capa de abstracción en `integrations/llm/`, prompts versionados y salida estructurada. |
+| **Falsa sensación de seguridad** | "La IA recomendó la beca, entonces se aprueba". | La interfaz muestra "sugerencia" y exige confirmación humana con registro en `AUDITORIA`. |
 
 ---
 
 ## 5. Prompts representativos
 
-> Estos son borradores. La versión final debe vivir en `src/ai/prompts/` con control de versiones.
+> Estos son borradores. La versión final debe vivir en `src/integrations/llm/prompts/` con control de versiones.
 
-### 5.1 Validación de contrato firmado
+### 5.1 Clasificación de intención (cobranza)
 
 ```text
-Eres un asistente de verificación documental de un colegio.
-Analiza la imagen del contrato firmado y devuelve únicamente un JSON con este esquema:
+Eres un clasificador de respuestas de familias de un colegio.
+Recibes un mensaje de WhatsApp y el estado de cuenta de la familia.
+Devuelve únicamente un JSON con este esquema:
 
 {
-  "firma_presente": boolean,
-  "nombre_representante_coincide": boolean,
-  "nombre_estudiante_coincide": boolean,
-  "paginas_completas": boolean,
-  "fechas_coherentes": boolean,
-  "observaciones": string[],
+  "intencion": "pagar_hoy" | "fraccionar_2" | "prorroga_5" | "sin_acuerdo" | "ambiguo",
+  "monto": number | null,
+  "fecha": "AAAA-MM-DD" | null,
   "confianza": number
 }
 
 Reglas:
-- No inventes datos. Si un campo no se puede leer, usa null y agrega una observación.
-- No emitas juicios legales ni apruebes el contrato.
-- Si la imagen es ilegible, devuelve confianza menor a 0.5.
+- No inventes montos ni fechas. Si no aparecen, usa null.
+- Si el mensaje no es claro, usa "ambiguo" y confianza menor a 0.6.
+- No respondas a la familia; solo clasifica.
 - Responde en español.
 ```
 
-### 5.2 Chatbot de padres
+### 5.2 Redacción del reporte de permanencia
 
 ```text
-Eres el asistente de padres de Colegio 360.
-Responde solo con la información del contexto entregado (estudiante, pensiones, notas, horarios).
-Si la respuesta no está en el contexto, dilo y deriva a secretaría.
-No compartas información de otros estudiantes ni datos de contacto internos.
-No des asesoría legal, médica ni financiera.
-Usa un tono claro, breve y respetuoso. Responde en español.
+Eres un asistente de bienestar y cartera de un colegio.
+Recibes un caso con datos verificados: pagos, promesas, faltas, notas y hermanos.
+Redacta en español, en máximo 150 palabras:
+1. Qué está pasando con la familia.
+2. Por qué el caso es de riesgo alto, medio o bajo.
+3. Una salida sugerida: plan de pagos, beca temporal, tutoría o derivación a DECE.
+
+Reglas:
+- Usa solo las cifras del contexto. No inventes datos.
+- No emitas juicios sobre la familia ni sobre el estudiante.
+- No apruebes la beca: es una sugerencia para revisión humana.
+- Tono respetuoso y concreto.
 ```
 
 ### 5.3 Scaffold del repositorio (uso interno)
 
 ```text
-Crea la estructura de repositorio para un hackathon EduTech:
-README con problema, usuario, solución, cómo correrlo y equipo; PRIOR_WORK;
-AI_USAGE; LICENSE MIT; .env.example; docs/arquitectura.png; docs/pitch.pdf;
-n8n/*.json; data/README.md; src/.
-La solución automatiza pensiones, matrícula, contratos con validación por IA,
-mensajería y dashboard administrativo. Los datos son sintéticos.
+Reestructura el repositorio de un hackathon EduTech a "Modo Retención":
+radar de permanencia, negociador de cobranza por WhatsApp y propuesta de beca
+con ROI. Elimina la pasarela de pagos y los módulos de matrícula, contratos,
+chatbot y horarios. Actualiza README, AI_USAGE, PRIOR_WORK, n8n/README y
+documenta el ERD en docs/modelo-datos.md. Los datos son sintéticos.
 ```
 
 ---
@@ -127,7 +128,7 @@ mensajería y dashboard administrativo. Los datos son sintéticos.
 
 Frase sugerida para el pitch:
 
-> "Usamos IA en dos frentes: para acelerar la construcción del prototipo (documentación, diagrama y workflows) y dentro del producto, para validar contratos firmados y responder el chatbot de padres. La IA no aprueba contratos ni toma decisiones sobre estudiantes: propone y un humano decide. Todos los datos de la demo son sintéticos."
+> "Usamos IA en dos frentes: para acelerar la construcción del prototipo (documentación, modelo de datos y workflows) y dentro del producto, para clasificar la respuesta de una familia y redactar el diagnóstico de un caso. La IA no calcula el riesgo, no aprueba becas y no envía mensajes: propone, y las reglas y un humano deciden. Todos los datos de la demo son sintéticos."
 
 ---
 
@@ -135,7 +136,7 @@ Frase sugerida para el pitch:
 
 - [ ] Cada fila de la tabla tiene fecha, herramienta, propósito y revisión humana.
 - [ ] Se declararon todas las herramientas usadas (incluyendo autocompletado y generación de imágenes).
-- [ ] Los prompts finales están versionados en `src/ai/prompts/`.
+- [ ] Los prompts finales están versionados en `src/integrations/llm/prompts/`.
 - [ ] Los workflows de n8n se probaron sin credenciales reales.
 - [ ] No hay claves, tokens ni datos personales en los prompts ni en los logs.
 - [ ] La IA del producto tiene revisión humana y registro de auditoría.

@@ -3,11 +3,10 @@
 Cada módulo es un paquete en `api/<nombre>/` con solo su propio servicio
 (routers, schemas, services, repositories) y expone una lista `routers`.
 Lo compartido (BD, config, errores, seguridad) vive en `shared/` y los
-adaptadores externos en `integrations/`. Para agregar un módulo nuevo
-(matrículas, contratos, chat...), créalo así y súmalo a `MODULES`; `main.py`
-lo monta automáticamente.
+adaptadores externos en `integrations/`.
+
+Estado actual: el módulo `permanencia` (radar, cobranza, becas) todavía no
+está implementado. Cuando exista, se agrega aquí y `main.py` lo monta solo.
 """
 
-from api import pasarela
-
-MODULES = [pasarela]
+MODULES: list = []
