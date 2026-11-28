@@ -1,0 +1,503 @@
+{
+  "name": "01 · Pago desde la web",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "Recibe pagos de tarjeta o transferencias y registra el resultado.\nLa pasarela es simulada; protéjase el endpoint antes de producción.",
+        "height": 160,
+        "width": 440
+      },
+      "id": "146cc008-eb2e-4543-90cf-012b28bf549b",
+      "name": "Nota",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "pagar",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "e3a45751-2759-41f7-9aa0-6a4e49324ce1",
+      "name": "Recibir pago",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        230,
+        0
+      ],
+      "webhookId": "13308452-50cd-4192-ad49-358c4a3cf054"
+    },
+    {
+      "parameters": {
+        "jsCode": "const b=$json.body??{};let error=null; if(!Number.isInteger(b.pension_id)||b.pension_id<=0)error='pension_id debe ser un entero positivo';else if(!['tarjeta_manual','transferencia'].includes(b.canal))error='canal inválido';else if(b.canal==='tarjeta_manual'&&(!Number.isInteger(b.metodo_pago_id)||b.metodo_pago_id<=0))error='metodo_pago_id es obligatorio y debe ser un entero positivo';return [{json:{...b,valido:!error,error}}];"
+      },
+      "id": "9bc121f3-4949-48f7-a00c-076d731a90be",
+      "name": "Validar entrada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "5be2ab07-3605-4f32-8ace-9ab3c2ba8e08",
+              "leftValue": "={{ $json.valido }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7747b79e-fb2f-439b-a2ad-ed6d03d796db",
+      "name": "Entrada válida",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        690,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:false,error:$json.error} }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "695561ce-77b4-4204-bab8-e56265d51abb",
+      "name": "Respuesta 400",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        920,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT p.id, p.estado, p.valor, p.mes, m.representante_codigo, mp.token_pasarela FROM pension p JOIN matricula m ON m.id=p.matricula_id LEFT JOIN metodo_pago mp ON mp.id=$2 AND mp.representante_codigo=m.representante_codigo WHERE p.id=$1",
+        "options": {
+          "queryReplacement": "={{ [$json.pension_id, $json.metodo_pago_id ?? null] }}"
+        }
+      },
+      "id": "3aceebe1-0442-45fe-82eb-f71218a2f0dd",
+      "name": "Buscar pensión",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1150,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "__CRED_POSTGRES__",
+          "name": "Supabase n8n_app"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "bc87bfe3-bae8-4ef5-8cab-2e84dcd08b4f",
+              "leftValue": "={{ $json.id != null }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "024d2c3e-baba-43c7-a0f2-76cfff0bfe81",
+      "name": "Pensión encontrada",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1380,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:false,error:\"Pensión no encontrada\"} }}",
+        "options": {
+          "responseCode": 404
+        }
+      },
+      "id": "ae19d797-cd8f-4666-82cc-a123fdfbf5bf",
+      "name": "Respuesta 404",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1610,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "d26bb51c-6410-4aae-8b2f-219f17192012",
+              "leftValue": "={{ $json.estado === \"pagado\" }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b46473e1-c06a-48fe-aa5c-d521ecdf28ba",
+      "name": "Ya pagada",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1840,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:false,mensaje:\"Esta pensión ya estaba pagada\"} }}",
+        "options": {
+          "responseCode": 409
+        }
+      },
+      "id": "1bc33ec6-556b-4fac-81ac-5ae93c5eb53d",
+      "name": "Respuesta 409",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2070,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "a8cf4c30-dbac-4910-a650-2954545be2de",
+              "leftValue": "={{ $(\"Validar entrada\").item.json.canal === \"tarjeta_manual\" }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "40a36663-cd26-4c43-8733-3529c2472994",
+      "name": "Pago con tarjeta",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2300,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "__SUB_PASARELA__",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "6893a2c0-6727-447f-af89-819dbd754a54",
+      "name": "Cobrar tarjeta",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        2530,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{...$json,estado:'pendiente',referencia_pasarela:null,codigo_respuesta:null}}];"
+      },
+      "id": "17a2739a-e320-4139-812f-b608c1f00a01",
+      "name": "Transferencia pendiente",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2760,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const b=$('Validar entrada').item.json;const p=$('Buscar pensión').item.json;return [{json:{pension_id:b.pension_id,metodo_pago_id:b.canal==='tarjeta_manual'?b.metodo_pago_id:null,monto:p.valor,estado:$json.estado,canal:b.canal,referencia_pasarela:$json.referencia_pasarela??null,codigo_respuesta:$json.codigo_respuesta??null,nro_intento:1,idempotency_key:b.idempotency_key||('web-'+b.pension_id+'-'+$execution.id)}}];"
+      },
+      "id": "b78537e5-ea05-4582-b403-6dda094418a3",
+      "name": "Preparar registro",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2990,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "__SUB_REGISTRAR_PAGO__",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "a34ae4b1-302a-41c7-8e3f-ddff78e9103f",
+      "name": "Registrar pago",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        3220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:true,estado:$json.estado,id_pago:$json.id_pago,duplicado:$json.duplicado,mensaje:$json.duplicado ? 'Solicitud duplicada' : ($json.estado==='exitoso' ? 'Pago recibido ✅' : $json.estado==='fallido' ? 'Pago rechazado, intenta con otra tarjeta' : 'Transferencia registrada, la validaremos'),siguiente_paso:'¿Hiciste el pago? ¿Quieres una asesoría?'} }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "9375e09f-e88e-44b6-886c-1c05d0b96cf8",
+      "name": "Respuesta 200",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        3450,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Recibir pago": {
+      "main": [
+        [
+          {
+            "node": "Validar entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar entrada": {
+      "main": [
+        [
+          {
+            "node": "Entrada válida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entrada válida": {
+      "main": [
+        [
+          {
+            "node": "Buscar pensión",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respuesta 400",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar pensión": {
+      "main": [
+        [
+          {
+            "node": "Pensión encontrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pensión encontrada": {
+      "main": [
+        [
+          {
+            "node": "Ya pagada",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respuesta 404",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ya pagada": {
+      "main": [
+        [
+          {
+            "node": "Respuesta 409",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Pago con tarjeta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pago con tarjeta": {
+      "main": [
+        [
+          {
+            "node": "Cobrar tarjeta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Transferencia pendiente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cobrar tarjeta": {
+      "main": [
+        [
+          {
+            "node": "Preparar registro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar registro": {
+      "main": [
+        [
+          {
+            "node": "Registrar pago",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar pago": {
+      "main": [
+        [
+          {
+            "node": "Respuesta 200",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transferencia pendiente": {
+      "main": [
+        [
+          {
+            "node": "Preparar registro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Guayaquil",
+    "errorWorkflow": "__ERRORES__"
+  },
+  "pinData": {}
+}

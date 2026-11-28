@@ -1,0 +1,65 @@
+{
+  "name": "SUB · Enviar mensaje a familia",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "Simula el envío de mensajes a familias.\nReemplazar por WaFloW (n8n-nodes-waflow-trigger), Gmail o SMTP.",
+        "height": 160,
+        "width": 440
+      },
+      "id": "f0100f25-bdb0-4c1f-8de8-a1c78de5e884",
+      "name": "Nota",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "ebfff3c9-8705-407f-a9a4-84360c854245",
+      "name": "Al recibir datos",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        230,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(({json:j})=>{const canal=j.canal||'whatsapp';return {json:{enviado:false,simulado:true,canal,destino:canal==='whatsapp'?j.telefono:j.correo,texto:j.texto}}});"
+      },
+      "id": "320d7c63-f72d-4522-bf91-f4b250efb901",
+      "name": "Simular mensaje",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Al recibir datos": {
+      "main": [
+        [
+          {
+            "node": "Simular mensaje",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Guayaquil",
+    "errorWorkflow": "__ERRORES__"
+  },
+  "pinData": {}
+}

@@ -1,0 +1,302 @@
+{
+  "name": "02 · Chatbot de padres",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "Asistente público para consultas por código de estudiante.\nUsa datos académicos y solicita asesoría al equipo; autenticar antes de producción.",
+        "height": 160,
+        "width": 440
+      },
+      "id": "2a420072-5c88-46d9-b9a4-57b1d5fb182a",
+      "name": "Nota",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "public": true,
+        "mode": "hostedChat",
+        "initialMessages": "Hola 👋 Soy el asistente del colegio. ¿Hiciste el pago de tu pensión? ¿Quieres una asesoría? Escríbeme el código de tu estudiante (EST-###) para ayudarte.",
+        "options": {}
+      },
+      "id": "cc6554b8-b9ba-4c6b-a3ea-ec9869e67420",
+      "name": "Chat público",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        230,
+        0
+      ],
+      "webhookId": "051f84ee-956d-4605-819b-c79dc825d1c4"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "Eres un asistente amable para las familias. Primero pide el código del estudiante. Comparte únicamente datos del código indicado. Nunca reveles cédula ni datos de tarjetas. Si desean asesoría o tienes dudas, llama solicitar_asesoria. Responde brevemente."
+        }
+      },
+      "id": "5ffbe942-3a45-4e94-832c-2bef122e1259",
+      "name": "Asistente",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        460,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-4o-mini"
+        },
+        "options": {}
+      },
+      "id": "c89e9ecb-8ba2-4dbb-a084-179f6b67924a",
+      "name": "Modelo OpenAI",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        690,
+        0
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "__CRED_OPENAI__",
+          "name": "OpenAI"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 10
+      },
+      "id": "819152a2-2189-42de-bed4-26c22219ca95",
+      "name": "Memoria",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        920,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT p.mes, p.valor, p.estado, p.fecha_vencimiento FROM estudiante e JOIN matricula m ON m.estudiante_codigo=e.codigo JOIN pension p ON p.matricula_id=m.id WHERE e.codigo=$1 AND $1::text ~ '^EST-[0-9]{3,}$' ORDER BY p.mes",
+        "options": {
+          "queryReplacement": "={{ [$fromAI('codigo_estudiante', 'Código del estudiante, formato EST-###', 'string')] }}"
+        }
+      },
+      "id": "206659e4-ccf8-4a9e-83c8-d9367c69b917",
+      "name": "consultar_pensiones",
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.8,
+      "position": [
+        1150,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "__CRED_POSTGRES__",
+          "name": "Supabase n8n_app"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT n.materia, round(avg(n.nota)::numeric,2) AS promedio FROM estudiante e JOIN nota n ON n.estudiante_codigo=e.codigo WHERE e.codigo=$1 AND $1::text ~ '^EST-[0-9]{3,}$' GROUP BY n.materia ORDER BY n.materia",
+        "options": {
+          "queryReplacement": "={{ [$fromAI('codigo_estudiante', 'Código del estudiante, formato EST-###', 'string')] }}"
+        }
+      },
+      "id": "b5d38205-ca4c-4dfa-8127-3811c592e5f9",
+      "name": "consultar_notas",
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.8,
+      "position": [
+        1380,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "__CRED_POSTGRES__",
+          "name": "Supabase n8n_app"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT a.estado, count(*) AS cantidad FROM estudiante e JOIN asistencia a ON a.estudiante_codigo=e.codigo WHERE e.codigo=$1 AND $1::text ~ '^EST-[0-9]{3,}$' GROUP BY a.estado ORDER BY a.estado",
+        "options": {
+          "queryReplacement": "={{ [$fromAI('codigo_estudiante', 'Código del estudiante, formato EST-###', 'string')] }}"
+        }
+      },
+      "id": "c7e7c50f-3350-4b98-8744-e47e83f97713",
+      "name": "consultar_asistencia",
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.8,
+      "position": [
+        1610,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "__CRED_POSTGRES__",
+          "name": "Supabase n8n_app"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "description": "Solicita asesoría al equipo. Incluye código del estudiante, motivo y preferencia de contacto.",
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "__SUB_NOTIFICAR_EQUIPO__",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "asunto": "Solicitud de asesoría",
+            "texto": "={{ $fromAI('texto', 'Código del estudiante, motivo y preferencia de contacto', 'string') }}",
+            "prioridad": "normal"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "asunto",
+              "displayName": "asunto",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "texto",
+              "displayName": "texto",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "prioridad",
+              "displayName": "prioridad",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        }
+      },
+      "id": "69fe5a92-4119-46b6-ae53-8fa90a8b8804",
+      "name": "solicitar_asesoria",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1840,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Chat público": {
+      "main": [
+        [
+          {
+            "node": "Asistente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modelo OpenAI": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Asistente",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memoria": {
+      "ai_memory": [
+        [
+          {
+            "node": "Asistente",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "consultar_pensiones": {
+      "ai_tool": [
+        [
+          {
+            "node": "Asistente",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "consultar_notas": {
+      "ai_tool": [
+        [
+          {
+            "node": "Asistente",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "consultar_asistencia": {
+      "ai_tool": [
+        [
+          {
+            "node": "Asistente",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "solicitar_asesoria": {
+      "ai_tool": [
+        [
+          {
+            "node": "Asistente",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Guayaquil",
+    "errorWorkflow": "__ERRORES__"
+  },
+  "pinData": {}
+}
