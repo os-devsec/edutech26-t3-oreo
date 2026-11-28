@@ -81,7 +81,7 @@ BEGIN
                min(p.id)                                      AS pension_id,
                (SELECT COALESCE(sum(pr.monto), 0) FROM promesa_pago pr
                   JOIN pension p3 ON p3.id = pr.pension_id JOIN estudiante e3 ON e3.codigo = p3.estudiante_codigo
-                 WHERE e3.representante_codigo = r.codigo AND p3.mes = v_mes
+                 WHERE e3.representante_codigo = r.codigo AND p3.mes = v_mes AND p3.estado <> 'pagado'
                    AND pr.estado = 'pendiente' AND pr.fecha_compromiso = p_fecha) AS vence_hoy
           FROM pension p
           JOIN estudiante e    ON e.codigo = p.estudiante_codigo
@@ -176,7 +176,10 @@ DECLARE
     v_pen    record;
     v_hechas int := 0;
     v_saltadas int := 0;
+    v_nuevas int := 1;
 BEGIN
+    v_nuevas := CASE WHEN p_opcion = 3 THEN 2 ELSE 1 END;   -- promesas que crea la opción
+
     SELECT * INTO v_rep FROM representante r
      WHERE right(regexp_replace(r.telefono, '\D', '', 'g'), 9) = right(regexp_replace(p_telefono, '\D', '', 'g'), 9)
      LIMIT 1;
@@ -206,7 +209,7 @@ BEGIN
          WHERE e.representante_codigo = v_rep.codigo AND p.mes = v_mes AND p.estado <> 'pagado'
     LOOP
         -- Máximo 2 promesas por pensión
-        IF v_pen.promesas + CASE WHEN p_opcion = 3 THEN 2 ELSE 1 END > 2 THEN
+        IF v_pen.promesas + v_nuevas > 2 THEN
             v_saltadas := v_saltadas + 1;
             CONTINUE;
         END IF;
