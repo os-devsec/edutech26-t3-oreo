@@ -1,41 +1,63 @@
-# Aula · Dashboard educativo
+# Front de cobranza · Colegio 360
 
-React + Vite, Motion, Lucide y Papa Parse. Los seis CSV originales se conservan en public/data. Datos 100 % sintéticos (CC0).
+Panel en Vite + React + TypeScript para revisar promesas de pago, ver al representante asociado y editar cada acuerdo. Consume la API FastAPI de `src/`.
 
-## Ejecutar
+## Requisitos
 
-```powershell
+- Node.js 20+
+- API corriendo en `http://localhost:8000` (o la URL que configures)
+
+## Desarrollo
+
+```bash
 cd src/web
-npm.cmd install
-npm.cmd run dev
+npm install
+cp .env.example .env
+npm run dev
 ```
 
-Abrir la URL que imprime Vite. `npm.cmd run build` genera dist; `npm.cmd test` verifica relaciones, filtros y sumas financieras.
+Abre `http://localhost:5173`.
 
-## Arquitectura atómica
+`VITE_API_URL` define la base de la API. Por defecto usa `http://localhost:8000`.
 
-- src/components/atoms: Button, Badge y Select.
-- src/components/molecules: StatCard y Panel.
-- src/components/organisms: gráficos y tabla con búsqueda y paginación.
-- src/components/templates: DashboardLayout.
-- src/pages: composición y estado del dashboard.
-- src/lib/data.js: carga CSV, agregaciones y exportación.
+## Build de producción
 
-## Indicadores
+```bash
+npm run build
+```
 
-Promedio: media simple de notas parciales, escala 0–10; no representa una fórmula oficial de promoción. Asistencia: (presente + atraso) / total de registros diarios. Alerta orientativa: promedio < 7 o asistencia < 90 %. Pensiones vencidas: suma de valor exclusivamente con estado vencido, según el corte del dataset; no se recalculan con la fecha actual. Las becas ya están incluidas en valor. El filtro de quimestre solo aplica a notas; asistencia abarca sep–dic 2025 y pensiones todos los meses disponibles. Curso y paralelo filtran las fuentes relacionadas; horarios cruza docentes por código. Exportar descarga los estudiantes del curso/paralelo seleccionado; búsqueda y solo alertas afectan únicamente a la tabla.
+El resultado queda en `dist/`. Es un sitio estático: súbelo a un bucket S3 con hosting estático (o CloudFront).
 
-Los CSV se sirven como archivos estáticos para esta demostración; no hay backend, autenticación propia ni edición persistente. No sustituir por información personal real sin rediseñar el acceso a los datos.
+```bash
+aws s3 sync dist/ s3://<bucket>/ --delete
+```
 
-## Referencias de diseño
+Antes de publicar, crea `.env.production` con la URL pública de la API:
 
-- https://blog.coupler.io/es/plantillas-de-looker-studio/
-- https://www.tableau.com/es-es/learn/articles/business-intelligence-dashboards-examples
+```bash
+VITE_API_URL=https://api.tudominio.com
+```
 
-Diseño original inspirado en la jerarquía de indicadores y exploración interactiva de las referencias; no requiere Tableau ni Looker Studio.
+Vite inyecta esa variable en tiempo de build, así que vuelve a compilar si cambia.
 
-## Ejecutar desde WSL
+## CORS
 
-Desde la carpeta del proyecto en `/mnt/c`, ejecuta `cmd.exe /c "npm.cmd run dev"` para usar Node y las dependencias de Windows. Abre la URL que imprime Vite en Chrome, Edge o cualquier navegador de Windows. Si Vite ya estaba abierto antes de actualizar el proyecto, detén el servidor con Ctrl+C y vuelve a iniciarlo.
+La API permite todos los orígenes en la demo (`CORS_ORIGINS=*`). En producción restringe el valor al dominio del front:
 
-Para servir la compilación de producción, ejecuta `npm.cmd run build` y luego `npm.cmd run preview` en PowerShell. En WSL, ejecuta estos comandos a través de `cmd.exe /c`.
+```env
+CORS_ORIGINS=https://cobranza.tudominio.com
+```
+
+## Qué incluye
+
+- KPIs de promesas: pendientes, cumplidas, incumplidas, escaladas y saldo por cobrar.
+- Búsqueda por representante, estudiante o código.
+- Filtros por estado y por promesas vencidas.
+- Tabla responsive (tarjetas en móvil) con representante, estudiante, pensión, compromiso, estado, abono y saldo.
+- Edición de monto, fecha de compromiso, estado, monto abonado y fecha de abono.
+- Atajo para registrar el pago total.
+- Validaciones alineadas con la API y avisos de éxito/error.
+
+## Seguridad
+
+Este front no tiene autenticación por decisión de la demo. Cualquiera con la URL puede leer y editar promesas. Antes de usarlo fuera del hackathon, agrega login (Cognito, Auth0 o el proveedor que uses) y protege los endpoints de escritura.

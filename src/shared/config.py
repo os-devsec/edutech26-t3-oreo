@@ -1,7 +1,6 @@
-"""Configuración central de la API, leída desde variables de entorno / .env."""
+"""Configuración central de la API."""
 
 from functools import lru_cache
-from pathlib import Path
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -9,26 +8,24 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        # El .env vive en la raíz del repo, sin importar desde dónde se ejecute.
-        env_file=Path(__file__).resolve().parents[2] / ".env",
+        env_file=(".env", "../.env"),
         env_file_encoding="utf-8",
         extra="ignore",
+        case_sensitive=False,
     )
 
-    app_name: str = "Colegio 360 API"
-    app_env: str = Field(default="development", description="development | staging | production")
-    api_prefix: str = ""
-
-    database_url: str = "postgresql://postgres:postgres@localhost:5432/colegio"
-    db_pool_min: int = 1
-    db_pool_max: int = 10
-
-    # Token que usan n8n y servicios internos (Authorization: Bearer ...).
-    internal_api_token: str = ""
+    app_env: str = Field(default="development", alias="APP_ENV")
+    app_name: str = Field(default="Colegio 360 API", alias="APP_NAME")
+    database_url: str = Field(..., alias="DATABASE_URL")
+    internal_api_token: str = Field(default="", alias="INTERNAL_API_TOKEN")
+    cors_origins: str = Field(default="*", alias="CORS_ORIGINS")
 
     @property
-    def is_development(self) -> bool:
-        return self.app_env == "development"
+    def cors_origin_list(self) -> list[str]:
+        raw = self.cors_origins.strip()
+        if raw == "*":
+            return ["*"]
+        return [origin.strip() for origin in raw.split(",") if origin.strip()]
 
 
 @lru_cache

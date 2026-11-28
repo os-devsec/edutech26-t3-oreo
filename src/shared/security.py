@@ -1,27 +1,31 @@
-"""Dependencias de autenticación compartidas."""
+"""Dependencias de autenticación para endpoints internos."""
 
-import hmac
+import secrets
 
-from fastapi import Depends, Header
+from fastapi import Header, HTTPException, status
 
-from shared.config import Settings, get_settings
-from shared.errors import UnauthorizedError
+from shared.config import get_settings
 
 
-def require_internal_token(
-    authorization: str | None = Header(default=None),
-    settings: Settings = Depends(get_settings),
-) -> None:
-    """Protege los endpoints internos con `Authorization: Bearer <INTERNAL_API_TOKEN>`.
+def require_internal_token(authorization: str | None = Header(default=None)) -> None:
+    """Valida el token que usa n8n para llamar a la API interna."""
 
-    En desarrollo, si el token no está configurado, se permite el acceso para la demo.
-    """
-    expected = settings.internal_api_token
+    expected = get_settings().internal_api_token
     if not expected:
-        if settings.is_development:
-            return
-        raise UnauthorizedError("INTERNAL_API_TOKEN no configurado en el servidor")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="INTERNAL_API_TOKEN no está configurado",
+        )
 
-    scheme, _, token = (authorization or "").partition(" ")
-    if scheme.lower() != "bearer" or not hmac.compare_digest(token, expected):
-        raise UnauthorizedError("Token interno inválido")
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Falta el token de autorización",
+        )
+
+    token = authorization[7:].strip()
+    if not secrets.compare_digest(token, expected):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token inválido",
+        )

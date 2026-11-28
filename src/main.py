@@ -1,42 +1,55 @@
-"""Punto de entrada único: monta las APIs de todos los módulos.
-
-Correr desde src/:  uvicorn main:app --reload
-"""
+"""Punto de entrada de la API modular de Colegio 360."""
 
 import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
 
+from api.cobranza.router import router as cobranza_router
+from api.notificaciones.router import router as notificaciones_router
+from api.pensiones.router import router as pensiones_router
 from shared.config import get_settings
-from shared.db import close_pool, init_pool
-from shared.errors import register_error_handlers
-from api import MODULES
+from shared.db import engine
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+settings = get_settings()
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+)
+logger = logging.getLogger("colegio360")
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI):
-    init_pool()
+async def lifespan(app: FastAPI):
+    with engine.connect() as conn:
+        conn.execute(text("SELECT 1"))
+    logger.info("Conexión a base de datos verificada")
     yield
-    close_pool()
 
 
-def create_app() -> FastAPI:
-    settings = get_settings()
-    app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
-    register_error_handlers(app)
+app = FastAPI(
+    title=settings.app_name,
+    version="0.1.0",
+    description="API de cobranza y promesas de pago de Colegio 360",
+    lifespan=lifespan,
+)
 
-    for module in MODULES:
-        for router in module.routers:
-            app.include_router(router, prefix=settings.api_prefix)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
-    @app.get("/health", tags=["sistema"])
-    def health() -> dict[str, str]:
-        return {"estado": "ok"}
-
-    return app
+app.include_router(cobranza_router, prefix="/api")
+app.include_router(pensiones_router, prefix="/api")
+app.include_router(notificaciones_router, prefix="/api")
 
 
-app = create_app()
+@app.get("/health", tags=["health"])
+def health() -> dict:
+    return {"status": "ok", "env": settings.app_env}
