@@ -9,7 +9,7 @@
 ```text
 src/
 ├── web/            # Portal de matrícula + dashboard administrativo
-├── api/            # Endpoints HTTP y webhooks (pagos, contratos, notificaciones)
+├── api/            # API FastAPI modular (ver api/README.md); módulo pasarela listo
 ├── ai/             # Validación de contratos + chatbot + prompts versionados
 ├── integrations/   # Pagos, WhatsApp, correo, storage, base de datos
 └── shared/         # Tipos, esquemas de validación, constantes y utilidades
