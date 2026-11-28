@@ -1,25 +1,23 @@
-# Colegio: cobros y atención
+# n8n · Colegio 360 (cobranza por WhatsApp)
 
-Flujos para una demostración en n8n 2.49.8. Cada flujo principal tiene su propio disparador y reutiliza subflujos; el flujo de errores centraliza los fallos.
+Workflows en producción (n8n 2.49.8 en Railway). El resto se archivó en n8n.
 
-- **00**: resume los errores y avisa al equipo.
-- **10–13**: simulan pasarela, mensajes y avisos; registran pagos con clave idempotente.
-- **01**: recibe solicitudes de pago web.
-- **02**: atiende consultas de padres y solicitudes de asesoría.
-- **03**: procesa cobros y reintentos diarios.
-- **04**: marca vencimientos y envía recordatorios.
-- **05**: agrupa alertas académicas semanales.
+| Workflow | Disparador | Qué hace |
+| --- | --- | --- |
+| **06 · Chatbot WhatsApp** | Mensaje entrante de WaFloW | Lee texto, botón o audio (Gemini lo transcribe). Si elige **1 pagar hoy · 2 prórroga · 3 fraccionar**, llama `cobranza_registrar_opcion`. Si no, carga `ficha_familia(teléfono)` y responde con IA (Gemini) **solo con los datos de esa familia**. Si le hablaron por audio, responde con nota de voz (`#voice||`). |
+| **07 · Cobranza programada** | Todos los días 08:00 (America/Guayaquil) + webhook `POST /webhook/cobranza-simular {"fecha":"2026-12-10"}` | Llama `cobranza_del_dia(fecha)`: día 5 recordatorio, día 10 mensaje con botones, 15 "vence hoy", 20 "oye, paga", 25 aviso final y escalamiento. Envía por WaFloW y marca la notificación con `cobranza_marcar_notificacion`. |
 
-Importe primero 10–13 y 00, copie los ID creados y sustituya las referencias; después importe 01–05 y revise también sus referencias y credenciales. Los marcadores son `__SUB_PASARELA__`, `__SUB_REGISTRAR_PAGO__`, `__SUB_ENVIAR_MENSAJE__`, `__SUB_NOTIFICAR_EQUIPO__`, `__ERRORES__`, `__CRED_POSTGRES__` y `__CRED_OPENAI__`. Asigne el ID del flujo 00 a `errorWorkflow` en los demás, y las credenciales en cada nodo correspondiente. Revise el mapeo de la herramienta de asesoría al seleccionar su subflujo.
+## Reglas (en Supabase, `supabase/colegio/05_cobranza_funciones.sql`)
+- Vencimiento día 10. Máximo 2 promesas por pensión. Fraccionar = 50 % al 15 y 50 % al 20.
+- Promesas vencidas se marcan cumplidas/incumplidas cada día; 2 incumplidas → escala a humano.
+- Todo queda en `notificacion` y `auditoria`.
 
-Cree la credencial Postgres **Supabase n8n_app**: host `aws-0-us-east-2.pooler.supabase.com`, puerto `5432`, base `postgres`, usuario `n8n_app.rltciprigaknqfwvqveq`, SSL requerido. Introduzca la contraseña en n8n. Cree también la credencial OpenAI **OpenAI**.
+## Modo demo (nodo "Configuración" del 07)
+- `MODO_DEMO = true` → solo la familia `REP-900`; `PERMITIDOS` → solo esos números reciben WhatsApp.
+- `NOTAS_DE_VOZ = true` → usa `#voice||` (requiere la API key de ElevenLabs en el slot de WaFloW).
 
-Para probar la transferencia, escuche la URL de prueba del webhook en n8n y use un ID existente no pagado:
+## Credenciales en n8n (no se guardan en el repo)
+- **Supabase n8n_app** (Postgres): host `aws-0-us-east-2.pooler.supabase.com`, puerto 5432, base `postgres`, usuario `n8n_app.<ref>`, SSL require.
+- **API WHATS** (WaFloW), **Google Gemini(PaLM) Api account**.
 
-```bash
-curl -X POST 'https://SU-N8N/webhook-test/pagar' -H 'Content-Type: application/json' -d '{"pension_id":1,"canal":"transferencia","idempotency_key":"prueba-transferencia-001"}'
-```
-
-Con el flujo publicado use `/webhook/pagar`. La pasarela, los mensajes y las notificaciones están simulados. El registro sí escribe en la base de datos; use datos de prueba. Los horarios de n8n usan America/Guayaquil; confirme también la zona horaria de la sesión de Postgres, ya que las consultas usan CURRENT_DATE.
-
-El chat y el webhook son públicos y el código de estudiante no prueba identidad. Antes de exponerlos, implemente autenticación y autorización por familia, y revise el acceso a datos académicos y pagos. Para una pasarela real, implemente idempotencia también en la pasarela antes de efectuar cargos y gestione concurrencia y reintentos; la clave única de pago solo evita inserciones duplicadas. Un conflicto no consulta el pago anterior: la respuesta indica duplicado.
+Para versionar los workflows: en n8n, menú `···` del workflow → **Download**, y guarda el JSON en esta carpeta.
