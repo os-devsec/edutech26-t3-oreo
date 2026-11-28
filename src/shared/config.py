@@ -20,6 +20,11 @@ class Settings(BaseSettings):
     internal_api_token: str = Field(default="", alias="INTERNAL_API_TOKEN")
     cors_origins: str = Field(default="*", alias="CORS_ORIGINS")
 
+    # Reportes PDF generados por n8n (botones "Generar reporte" del radar)
+    n8n_report_webhook_url: str = Field(default="", alias="N8N_REPORT_WEBHOOK_URL")
+    n8n_webhook_secret: str = Field(default="", alias="N8N_WEBHOOK_SECRET")
+    n8n_report_timeout_seconds: float = Field(default=60, alias="N8N_REPORT_TIMEOUT_SECONDS")
+
     @property
     def cors_origin_list(self) -> list[str]:
         raw = self.cors_origins.strip()

@@ -1,0 +1,284 @@
+{
+  "name": "08 · Reporte del radar (PDF)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "reporte-radar",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "eb90f8c5-2b59-4097-bcc9-ef293fae1ecb",
+      "name": "Solicitud de reporte",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "e1ccde86-04c3-432d-915d-9e663c2a45c7",
+      "notes": "Header Auth: credencial con Name = X-Webhook-Secret y Value = N8N_WEBHOOK_SECRET de la API."
+    },
+    {
+      "parameters": {
+        "jsCode": "// El webhook ya validó X-Webhook-Secret (Header Auth). Aquí se valida el cuerpo.\nconst body = $json.body ?? {};\nconst tipo = body.tipo;\nif (tipo !== 'general' && tipo !== 'individual') {\n  throw new Error('tipo debe ser \"general\" o \"individual\"');\n}\nconst representante = tipo === 'individual' ? String(body.representante_codigo ?? '') : null;\nif (tipo === 'individual' && !/^REP-[0-9]{3,}$/.test(representante)) {\n  throw new Error('representante_codigo inválido');\n}\nreturn [{ json: {\n  tipo,\n  representante_codigo: representante,\n  solicitado_en: body.solicitado_en ?? new Date().toISOString(),\n} }];"
+      },
+      "id": "359de69b-01d2-456d-8792-73c1ce568193",
+      "name": "Validar solicitud",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e0f32cb3-a024-4bf1-8ec6-964d04c7645a",
+              "leftValue": "={{ $json.tipo }}",
+              "rightValue": "individual",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "13cbc694-9f29-4122-8668-b45a9010d9d6",
+      "name": "¿Individual?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT jsonb_build_object(\n  'representante', (SELECT jsonb_build_object('codigo', r.codigo, 'nombre', r.nombre)\n                      FROM representante r WHERE r.codigo = $1),\n  'caso',          (SELECT to_jsonb(c) - 'telefono' FROM v_dashboard_casos c WHERE c.representante_codigo = $1),\n  'pagos',         (SELECT to_jsonb(v) FROM v_pagos_familia v WHERE v.representante_codigo = $1),\n  'estudiantes',   (SELECT COALESCE(jsonb_agg(jsonb_build_object(\n                             'codigo', e.codigo, 'nombre', e.nombre, 'curso', e.curso, 'paralelo', e.paralelo,\n                             'beca_porcentaje', e.beca_porcentaje,\n                             'pensiones', (SELECT COALESCE(jsonb_agg(jsonb_build_object(\n                                                 'mes', p.mes, 'valor', p.valor, 'estado', p.estado,\n                                                 'fecha_pago', p.fecha_pago) ORDER BY p.mes), '[]'::jsonb)\n                                             FROM pension p WHERE p.estudiante_codigo = e.codigo)\n                           ) ORDER BY e.codigo), '[]'::jsonb)\n                      FROM estudiante e WHERE e.representante_codigo = $1),\n  'promesas',      (SELECT COALESCE(jsonb_agg(jsonb_build_object(\n                             'monto', pp.monto, 'monto_abonado', pp.monto_abonado,\n                             'fecha_compromiso', pp.fecha_compromiso, 'estado', pp.estado\n                           ) ORDER BY pp.fecha_compromiso DESC), '[]'::jsonb)\n                      FROM promesa_pago pp\n                      JOIN conversacion_cobranza cc ON cc.id = pp.conversacion_id\n                      JOIN caso_permanencia c ON c.id = cc.caso_id\n                     WHERE c.representante_codigo = $1)\n) AS datos;",
+        "options": {
+          "queryReplacement": "={{ [$json.representante_codigo] }}"
+        }
+      },
+      "id": "8f8db241-1548-428f-af13-e1d2b52d5c09",
+      "name": "Datos de la familia",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        660,
+        200
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "ASh22nsxEYg1vdZY",
+          "name": "Supabase n8n_app"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT jsonb_build_object(\n  'fecha_calculo', (SELECT MAX(fecha_calculo) FROM caso_permanencia),\n  'fecha_datos',   (SELECT MAX(fecha) FROM asistencia),\n  'kpis',          (SELECT to_jsonb(k) FROM v_dashboard_kpis k),\n  'niveles',       (SELECT COALESCE(jsonb_object_agg(nivel, total), '{}'::jsonb)\n                      FROM (SELECT nivel, COUNT(*) AS total FROM v_dashboard_casos GROUP BY nivel) n),\n  'prioritarias',  (SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY t.puntaje_riesgo DESC), '[]'::jsonb)\n                      FROM (SELECT representante_codigo, familia, num_hijos, puntaje_riesgo, nivel, estado,\n                                   promesas_pendientes\n                              FROM v_dashboard_casos\n                             ORDER BY puntaje_riesgo DESC\n                             LIMIT 15) t)\n) AS datos;",
+        "options": {}
+      },
+      "id": "fda3beb1-7b18-476a-be98-728d9d539d3b",
+      "name": "Datos generales",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        660,
+        400
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "ASh22nsxEYg1vdZY",
+          "name": "Supabase n8n_app"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Arma el HTML del reporte con los datos que devolvió Postgres.\nconst req = $('Validar solicitud').first().json;\nconst d = $json.datos ?? {};\nconst hoy = req.solicitado_en.slice(0, 10);\n\nconst esc = (v) => String(v ?? '—').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst money = (v) => (v == null ? '—' : '$' + Number(v).toFixed(2));\nconst fila = (celdas) => `<tr>${celdas.map((c) => `<td>${c}</td>`).join('')}</tr>`;\nconst tabla = (cabecera, filas) => filas.length\n  ? `<table><thead><tr>${cabecera.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${filas.join('')}</tbody></table>`\n  : '<p class=\"vacio\">Sin registros.</p>';\n\nlet titulo, subtitulo, cuerpo, filename;\n\nif (req.tipo === 'general') {\n  const k = d.kpis ?? {};\n  const n = d.niveles ?? {};\n  titulo = 'Radar de permanencia · Reporte general';\n  subtitulo = `Cálculo: ${esc(d.fecha_calculo)} · Señales hasta: ${esc(d.fecha_datos)}`;\n  filename = `reporte-general-${hoy}.pdf`;\n  cuerpo = `\n    <div class=\"kpis\">\n      <div><b>${esc(k.casos_abiertos ?? 0)}</b><span>casos abiertos</span></div>\n      <div><b>${esc(n.alto ?? 0)}</b><span>prioritarias</span></div>\n      <div><b>${esc(n.medio ?? 0)}</b><span>en seguimiento</span></div>\n      <div><b>${esc(n.bajo ?? 0)}</b><span>estables</span></div>\n      <div><b>${esc(k.tasa_permanencia ?? '—')}%</b><span>permanencia</span></div>\n      <div><b>${money(k.monto_recuperado)}</b><span>recuperado en promesas</span></div>\n    </div>\n    <h2>Familias con mayor puntaje</h2>\n    ${tabla(['Familia', 'Código', 'Hijos', 'Puntaje', 'Nivel', 'Estado', 'Promesas pend.'],\n      (d.prioritarias ?? []).map((c) => fila([esc(c.familia), esc(c.representante_codigo), esc(c.num_hijos),\n        esc(Number(c.puntaje_riesgo).toFixed(1)), esc(c.nivel), esc(c.estado), esc(c.promesas_pendientes)])))}`;\n} else {\n  if (!d.representante) throw new Error('La familia no existe');\n  const c = d.caso ?? {};\n  const p = d.pagos ?? {};\n  titulo = `Reporte individual · ${esc(d.representante.nombre)}`;\n  subtitulo = `${esc(d.representante.codigo)} · Generado el ${esc(hoy)}`;\n  filename = `reporte-${d.representante.codigo}-${hoy}.pdf`;\n  const factores = Object.entries(c.factores ?? {}).map(([k, v]) => fila([esc(k.replaceAll('_', ' ')), esc(typeof v === 'object' ? JSON.stringify(v) : v)]));\n  const pensiones = (d.estudiantes ?? []).flatMap((e) => (e.pensiones ?? []).map((x) =>\n    fila([esc(e.codigo), esc(x.mes), money(x.valor), esc(x.estado), esc(x.fecha_pago)])));\n  cuerpo = `\n    <div class=\"kpis\">\n      <div><b>${c.puntaje_riesgo == null ? '—' : esc(Number(c.puntaje_riesgo).toFixed(1))}</b><span>puntaje (${esc(c.nivel ?? 'sin caso abierto')})</span></div>\n      <div><b>${money(p.monto_vencido)}</b><span>vencido</span></div>\n      <div><b>${esc(p.meses_vencidos ?? 0)}</b><span>meses vencidos</span></div>\n      <div><b>${esc(p.pagos_tardios ?? 0)}</b><span>pagos tardíos</span></div>\n    </div>\n    <h2>Estudiantes</h2>\n    ${tabla(['Código', 'Nombre', 'Curso', 'Beca'], (d.estudiantes ?? []).map((e) =>\n      fila([esc(e.codigo), esc(e.nombre), `${esc(e.curso)} ${esc(e.paralelo ?? '')}`, `${esc(e.beca_porcentaje)}%`])))}\n    <h2>Señales del radar</h2>\n    ${tabla(['Factor', 'Valor'], factores)}\n    <h2>Pensiones</h2>\n    ${tabla(['Estudiante', 'Mes', 'Valor', 'Estado', 'Pagado el'], pensiones)}\n    <h2>Promesas de pago</h2>\n    ${tabla(['Compromiso', 'Monto', 'Abonado', 'Estado'], (d.promesas ?? []).map((x) =>\n      fila([esc(x.fecha_compromiso), money(x.monto), money(x.monto_abonado), esc(x.estado)])))}`;\n}\n\nconst html = `<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\"><title>${titulo}</title>\n<style>\n  body { font-family: Arial, Helvetica, sans-serif; color: #1f2420; margin: 32px; font-size: 12px; }\n  h1 { font-size: 20px; margin: 0; } h2 { font-size: 14px; margin: 24px 0 8px; }\n  .sub { color: #5b6158; margin: 4px 0 20px; }\n  .kpis { display: flex; flex-wrap: wrap; gap: 8px; }\n  .kpis div { border: 1px solid #d9dcd3; border-radius: 8px; padding: 8px 12px; min-width: 110px; }\n  .kpis b { display: block; font-size: 16px; } .kpis span { color: #5b6158; font-size: 10px; }\n  table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid #e6e8e1; }\n  th { background: #f3f4ef; font-size: 10px; text-transform: uppercase; } .vacio { color: #5b6158; }\n  footer { margin-top: 28px; color: #5b6158; font-size: 9px; }\n</style></head><body>\n<h1>${titulo}</h1><p class=\"sub\">${subtitulo}</p>\n${cuerpo}\n<footer>Colegio 360 · Datos sintéticos. El puntaje prioriza conversaciones de apoyo; no es una predicción ni una sanción. Toda decisión requiere revisión humana.</footer>\n</body></html>`;\n\nreturn [{\n  json: { filename },\n  binary: { data: await this.helpers.prepareBinaryData(Buffer.from(html, 'utf8'), 'index.html', 'text/html') },\n}];"
+      },
+      "id": "06f13bd5-ca12-40a3-9e90-3c198d6ec699",
+      "name": "Armar HTML",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://gotenberg:3000/forms/chromium/convert/html",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "files",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          },
+          "timeout": 45000
+        }
+      },
+      "id": "2bcc88cc-b0ff-434d-a4bf-b9f011a67389",
+      "name": "HTML a PDF (Gotenberg)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        300
+      ],
+      "notes": "Cambia el host por la URL interna de tu servicio Gotenberg (por ejemplo, la red privada de Railway)."
+    },
+    {
+      "parameters": {
+        "respondWith": "binary",
+        "inputDataFieldName": "data",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/pdf"
+              },
+              {
+                "name": "Content-Disposition",
+                "value": "=attachment; filename=\"{{ $('Armar HTML').first().json.filename }}\""
+              }
+            ]
+          }
+        }
+      },
+      "id": "0379afe3-935f-4ab0-bf9e-35e82e3689a4",
+      "name": "Devolver PDF",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Solicitud de reporte": {
+      "main": [
+        [
+          {
+            "node": "Validar solicitud",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar solicitud": {
+      "main": [
+        [
+          {
+            "node": "¿Individual?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Individual?": {
+      "main": [
+        [
+          {
+            "node": "Datos de la familia",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Datos generales",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Datos de la familia": {
+      "main": [
+        [
+          {
+            "node": "Armar HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Datos generales": {
+      "main": [
+        [
+          {
+            "node": "Armar HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar HTML": {
+      "main": [
+        [
+          {
+            "node": "HTML a PDF (Gotenberg)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML a PDF (Gotenberg)": {
+      "main": [
+        [
+          {
+            "node": "Devolver PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "America/Guayaquil"
+  },
+  "tags": []
+}

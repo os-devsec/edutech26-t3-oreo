@@ -9,6 +9,8 @@ server {
         proxy_set_header Authorization "Bearer ${INTERNAL_API_TOKEN}";
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
+        # Los reportes PDF esperan a n8n + Gotenberg.
+        proxy_read_timeout 90s;
     }
 
     location / {

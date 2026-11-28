@@ -1,7 +1,7 @@
 """Punto de entrada de la API modular de Colegio 360.
 
 Un solo FastAPI levanta todos los servicios: cobranza, pensiones,
-notificaciones y radar de permanencia. Cada servicio vive en su carpeta dentro
+notificaciones, radar de permanencia y reportes. Cada servicio vive en su carpeta dentro
 de `api/` y comparte config, BD, errores y seguridad desde `shared/`.
 """
 
@@ -17,6 +17,7 @@ from api.cobranza.router import router as cobranza_router
 from api.notificaciones.router import router as notificaciones_router
 from api.pensiones.router import router as pensiones_router
 from api.radar_permanencia.routers.radar import router as radar_router
+from api.reportes.router import router as reportes_router
 from shared.config import get_settings
 from shared.db import engine, get_db
 from shared.errors import register_error_handlers
@@ -51,6 +52,8 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
+    # El front lee el nombre del PDF de este header al descargar reportes.
+    expose_headers=["Content-Disposition"],
 )
 
 register_error_handlers(app)
@@ -58,6 +61,7 @@ register_error_handlers(app)
 app.include_router(cobranza_router, prefix="/api")
 app.include_router(pensiones_router, prefix="/api")
 app.include_router(notificaciones_router, prefix="/api")
+app.include_router(reportes_router, prefix="/api")
 app.include_router(radar_router)
 
 

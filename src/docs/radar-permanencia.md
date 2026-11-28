@@ -92,25 +92,52 @@ GET /api/cobranza/promesas?caso_id=11
 
 Así el administrativo ve el motivo del riesgo y los acuerdos de pago de la misma familia sin cambiar de sitio. El conteo `promesas_pendientes` del radar y la edición de promesas usan la misma base de datos, por lo que se reflejan al recargar la consulta.
 
-## 6. Disparadores de reportes (n8n · pendiente)
+## 6. Reportes PDF (n8n)
 
-El panel muestra dos botones **visibles, deshabilitados y etiquetados `n8n · pendiente`**:
+El panel tiene dos botones:
 
 - **Generar reporte general**, en la vista general del radar.
-- **Generar reporte individual**, dentro de **Ver señales** de cada familia.
+- **Generar reporte individual**, dentro de **Ver señales** de cada familia. Envía el `representante_codigo` de esa familia.
 
-Todavía no hay endpoint ni webhook: son solo marcadores de posición para los flujos de n8n. Cuando se conecten, el contrato previsto es:
+### Flujo
 
-```json
-// general
-{ "fecha_calculo": "2026-11-28", "fecha_datos": "2025-12-19", "total_familias": 205,
-  "riesgo_alto": 2, "riesgo_medio": 203, "riesgo_bajo": 0 }
-
-// individual
-{ "caso_id": 11, "representante_codigo": "REP-006", "puntaje_riesgo": 81.58,
-  "nivel": "alto", "factores": {}, "estudiantes_detalle": [], "promesas_pendientes": 1 }
+```text
+Botón ──POST /api/reportes {tipo, representante_codigo?}──▶ API FastAPI
+API: valida, verifica que la familia exista ──POST + X-Webhook-Secret──▶ n8n (workflow 08)
+n8n: Webhook (Header Auth) → Validar solicitud → ¿Individual?
+       ├─ sí → Postgres "Datos de la familia" (filtra por representante_codigo)
+       └─ no → Postgres "Datos generales"
+     → Armar HTML → Gotenberg (HTML a PDF) → Respond to Webhook (binario)
+API ◀── application/pdf ── n8n
+Navegador ◀── PDF + Content-Disposition: attachment ── API → se descarga
 ```
 
-n8n podrá leer los datos directamente de Supabase o consumir los endpoints de lectura de la API; no se agregó ninguna ruta nueva al backend para estos botones.
+El navegador nunca habla con n8n: el secreto del webhook vive solo en el servidor de la API.
 
-> El puntaje prioriza conversaciones de apoyo. No es una predicción ni una sanción; toda decisión requiere revisión humana.
+### Contrato API → n8n
+
+`POST {N8N_REPORT_WEBHOOK_URL}` con header `X-Webhook-Secret: {N8N_WEBHOOK_SECRET}`:
+
+```json
+{ "tipo": "individual", "representante_codigo": "REP-006", "solicitado_en": "2026-11-28T11:05:00-05:00" }
+{ "tipo": "general", "representante_codigo": null, "solicitado_en": "2026-11-28T11:05:00-05:00" }
+```
+
+Respuesta esperada de n8n: `200`, `Content-Type: application/pdf`, cuerpo binario que empiece con `%PDF`, y opcionalmente `Content-Disposition: attachment; filename="reporte-REP-006-2026-11-28.pdf"`. Si n8n responde otro código, tarda más de `N8N_REPORT_TIMEOUT_SECONDS` o no devuelve un PDF, la API responde `502`/`504` y el panel muestra el error.
+
+### Qué consulta n8n
+
+Las consultas están en `n8n/colegio/08_reporte_radar.json` (nodos Postgres, credencial **Supabase n8n_app**) y devuelven una sola columna `datos` (jsonb):
+
+| Tipo | Fuentes | Contenido |
+| --- | --- | --- |
+| `general` | `v_dashboard_kpis`, `v_dashboard_casos`, `caso_permanencia`, `asistencia` | KPIs, casos por nivel y las 15 familias con mayor puntaje |
+| `individual` (`$1 = representante_codigo`) | `representante`, `v_dashboard_casos`, `v_pagos_familia`, `estudiante`, `pension`, `promesa_pago` | Caso vigente y señales, deuda, estudiantes con sus pensiones y promesas de pago. El teléfono no se incluye. |
+
+### Puesta en marcha
+
+1. Levanta **Gotenberg** (`gotenberg/gotenberg:8`) junto a n8n, por ejemplo como otro servicio en Railway, y ajusta la URL del nodo *HTML a PDF (Gotenberg)* (por defecto `http://gotenberg:3000`).
+2. En n8n, importa `n8n/colegio/08_reporte_radar.json`, crea una credencial **Header Auth** con Name `X-Webhook-Secret` y Value igual a `N8N_WEBHOOK_SECRET`, asígnala al nodo Webhook, revisa la credencial Postgres y activa el workflow.
+3. En la API, define `N8N_REPORT_WEBHOOK_URL` (URL de producción del webhook `reporte-radar`) y `N8N_WEBHOOK_SECRET`.
+
+> El reporte individual contiene datos de la familia y el panel todavía no tiene inicio de sesión: cualquiera con acceso al panel puede descargarlo. El puntaje prioriza conversaciones de apoyo; no es una predicción ni una sanción, y toda decisión requiere revisión humana.

@@ -8,6 +8,7 @@ import {
   ChevronDown,
   Clock3,
   FileText,
+  Loader2,
   Search,
   ShieldCheck,
   Users,
@@ -15,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 
+import { descargarReporte, type TipoReporte } from "../api/reportes";
 import { ErrorState, TableSkeleton } from "../components/States";
 import type { ToastTone } from "../components/Toast";
 import {
@@ -131,25 +133,51 @@ function RiskBadge({ nivel }: { nivel: NivelRiesgo }) {
 function ReportButton({
   label,
   className,
+  tipo,
+  representanteCodigo,
+  onNotify,
 }: {
   label: string;
   className?: string;
+  tipo: TipoReporte;
+  representanteCodigo?: string;
+  onNotify: (message: string, tone: ToastTone) => void;
 }) {
+  const [generando, setGenerando] = useState(false);
+
+  async function generar() {
+    setGenerando(true);
+    try {
+      const archivo = await descargarReporte(tipo, representanteCodigo);
+      onNotify(`Reporte descargado: ${archivo}`, "success");
+    } catch (error) {
+      onNotify(
+        error instanceof Error ? error.message : "No se pudo generar el reporte.",
+        "error",
+      );
+    } finally {
+      setGenerando(false);
+    }
+  }
+
   return (
     <button
       type="button"
-      disabled
-      title="Disparador pendiente de conexión con n8n"
+      onClick={generar}
+      disabled={generando}
+      aria-busy={generando}
+      title="Genera el PDF con n8n y lo descarga"
       className={cn(
-        "h-stack cursor-not-allowed items-center justify-center gap-2 rounded-full border border-dashed border-line bg-white/70 px-3 py-1.5 text-[11px] font-semibold text-ink-soft",
+        "h-stack items-center justify-center gap-2 rounded-full border border-line bg-white/70 px-3 py-1.5 text-[11px] font-semibold text-ink transition hover:border-ink disabled:cursor-wait disabled:opacity-70",
         className,
       )}
     >
-      <FileText className="h-3.5 w-3.5" aria-hidden />
-      {label}
-      <span className="rounded-full bg-line/60 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.08em] text-ink-soft/80">
-        n8n · pendiente
-      </span>
+      {generando ? (
+        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+      ) : (
+        <FileText className="h-3.5 w-3.5" aria-hidden />
+      )}
+      {generando ? "Generando PDF…" : label}
     </button>
   );
 }
@@ -273,7 +301,11 @@ export default function RadarDashboard({ onVerPromesas, onNotify }: Props) {
               Señales escolares hasta: {formatDate(resumen?.fecha_datos ?? null)}
             </p>
             <div className="mt-3 h-stack flex-wrap gap-2">
-              <ReportButton label="Generar reporte general" />
+              <ReportButton
+                label="Generar reporte general"
+                tipo="general"
+                onNotify={onNotify}
+              />
             </div>
           </div>
         </div>
@@ -925,6 +957,9 @@ export default function RadarDashboard({ onVerPromesas, onNotify }: Props) {
               <ReportButton
                 label="Generar reporte individual"
                 className="w-full py-3"
+                tipo="individual"
+                representanteCodigo={detalle.representante_codigo}
+                onNotify={onNotify}
               />
             </div>
           </aside>

@@ -106,7 +106,15 @@ En `/resumen`, `escaladas` cuenta **casos distintos** (no promesas), porque la r
 
 Filtros del listado: `nivel`, `estado`, `curso`, `q`, `limit`, `offset`. La lectura consulta todas las familias de `estudiante`/`representante` y las vistas `v_tendencia_asistencia`, `v_tendencia_notas` y `pension`; no depende de ventanas relativas a hoy.
 
-El detalle de la señal, la fórmula y el contrato de los reportes pendientes de n8n están en [`docs/radar-permanencia.md`](docs/radar-permanencia.md).
+### Reportes PDF (front)
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| `POST` | `/api/reportes` | Body `{"tipo": "general"}` o `{"tipo": "individual", "representante_codigo": "REP-006"}`. Responde `application/pdf` con `Content-Disposition: attachment`. |
+
+La API valida la solicitud, comprueba que la familia exista y reenvía a n8n (`N8N_REPORT_WEBHOOK_URL`, header `X-Webhook-Secret`). n8n consulta la base, arma el PDF y lo devuelve; la API lo entrega al navegador y registra `reporte_generado` en `auditoria`. Errores: `404` familia inexistente, `422` cuerpo inválido, `502` n8n falló o no devolvió PDF, `503` webhook sin configurar, `504` n8n tardó más de `N8N_REPORT_TIMEOUT_SECONDS`.
+
+El detalle de la señal, la fórmula y el flujo de los reportes con n8n están en [`docs/radar-permanencia.md`](docs/radar-permanencia.md).
 
 ### n8n
 
