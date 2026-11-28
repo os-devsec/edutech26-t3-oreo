@@ -48,6 +48,7 @@ def calculate(conn: Session, cutoff: date) -> dict:
         raise UnprocessableError("La fecha de corte no puede ser futura")
     scores = repository.calculate_scores(conn, cutoff)
     counts = repository.save_cases(conn, cutoff, scores)
+    conn.commit()
     return {
         "fecha_calculo": cutoff,
         "familias_calculadas": len(scores),
@@ -61,4 +62,5 @@ def update_status(conn: Session, case_id: int, data: CaseStatusIn) -> dict:
     case = repository.update_status(conn, case_id, data.estado, data.detalle)
     if case is None:
         raise NotFoundError("Caso de permanencia no encontrado")
+    conn.commit()
     return case

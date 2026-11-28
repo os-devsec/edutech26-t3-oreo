@@ -21,6 +21,7 @@ def _filtros(
     fecha_desde: date | None,
     fecha_hasta: date | None,
     solo_vencidas: bool,
+    caso_id: int | None = None,
 ) -> tuple[list[str], dict]:
     clausulas: list[str] = []
     params: dict = {}
@@ -28,6 +29,11 @@ def _filtros(
     if estado:
         clausulas.append("estado = :estado")
         params["estado"] = estado
+
+    if caso_id is not None:
+        # Permite abrir las promesas de una familia directamente desde el radar.
+        clausulas.append("caso_id = :caso_id")
+        params["caso_id"] = caso_id
 
     if q:
         clausulas.append(
@@ -109,10 +115,13 @@ def listar_promesas(
     fecha_desde: date | None = None,
     fecha_hasta: date | None = None,
     solo_vencidas: bool = False,
+    caso_id: int | None = None,
     page: int = 1,
     page_size: int = 20,
 ) -> PromesaListResponse:
-    clausulas, params = _filtros(estado, q, fecha_desde, fecha_hasta, solo_vencidas)
+    clausulas, params = _filtros(
+        estado, q, fecha_desde, fecha_hasta, solo_vencidas, caso_id
+    )
     where = _where(clausulas)
 
     total = int(

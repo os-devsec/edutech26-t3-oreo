@@ -71,6 +71,7 @@ export interface PromesaFilters {
   fecha_desde?: string;
   fecha_hasta?: string;
   solo_vencidas?: boolean;
+  caso_id?: number;
   page: number;
   page_size: number;
 }
@@ -81,4 +82,71 @@ export interface PromesaUpdate {
   estado?: EstadoPromesa;
   monto_abonado?: number;
   fecha_abono?: string | null;
+}
+
+export type NivelRiesgo = "bajo" | "medio" | "alto";
+export type EstadoCaso = "abierto" | "en_gestion" | "cerrado";
+
+export interface FactoresRiesgo {
+  modelo: string;
+  puntaje_pensiones: number | string;
+  puntaje_asistencia: number | string;
+  puntaje_notas: number | string;
+  meses_mora: number;
+  pagos_tardios_90_dias: number;
+  cambio_faltas_puntos_porcentuales: number | string;
+  descenso_promedio: number | string;
+}
+
+export interface RadarCaso {
+  id: number;
+  representante_codigo: string;
+  estudiantes: string[];
+  cursos: string[];
+  fecha_calculo: string;
+  puntaje_riesgo: number | string;
+  nivel: NivelRiesgo;
+  estado: EstadoCaso;
+  promesas_pendientes: number;
+  factores: FactoresRiesgo;
+}
+
+export interface RadarAuditoria {
+  accion: string;
+  estado_anterior: string | null;
+  estado_nuevo: string | null;
+  detalle: string | null;
+  creado_en: string;
+}
+
+export interface RadarCasoDetalle extends RadarCaso {
+  auditoria: RadarAuditoria[];
+}
+
+export interface RadarResumen {
+  fecha_calculo: string | null;
+  total_familias: number;
+  riesgo_alto: number;
+  riesgo_medio: number;
+  riesgo_bajo: number;
+  casos_abiertos: number;
+}
+
+export interface RadarFiltros {
+  nivel?: NivelRiesgo;
+  estado?: EstadoCaso;
+  curso?: string;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface RadarCasoLista {
+  total: number;
+  items: RadarCaso[];
+}
+
+export interface RadarEstadoUpdate {
+  estado: EstadoCaso;
+  detalle: string;
 }

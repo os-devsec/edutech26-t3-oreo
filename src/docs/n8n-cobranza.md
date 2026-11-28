@@ -262,3 +262,15 @@ VALUES (
     '{"revisadas": 12, "cumplidas": 7, "incumplidas": 5}'
 );
 ```
+
+## 8. Radar de permanencia
+
+El workflow nocturno `06_radar_permanencia_diario.json` dispara el cálculo en la misma API, sin servicio separado:
+
+```http
+POST /api/v1/radar/calculate
+Authorization: Bearer <INTERNAL_API_TOKEN>
+Content-Type: application/json
+```
+
+La API lee pensiones vencidas, pagos tardíos, faltas, notas y hermanos, y crea o actualiza `caso_permanencia` con `puntaje_riesgo`, `nivel` y los tres factores. El detalle de la fórmula y los endpoints de lectura están en [`docs/radar-permanencia.md`](radar-permanencia.md).

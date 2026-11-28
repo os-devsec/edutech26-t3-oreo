@@ -1,10 +1,15 @@
 # Radar de Permanencia · API MVP
 
-Servicio FastAPI aislado para priorizar conversaciones de apoyo a nivel familiar.
+Servicio FastAPI para priorizar conversaciones de apoyo a nivel familiar.
 Consulta las tablas escolares existentes y persiste únicamente casos y eventos de
 seguimiento del Radar. No reemplaza el esquema escolar.
 
-## Arranque local
+> **Forma canonical de arrancarlo:** desde `src/`, `uvicorn main:app --reload --port 8000`.
+> `main.py` monta este router junto con cobranza, pensiones y notificaciones.
+> El `app.py` de este directorio queda como arranque legacy independiente en el
+> puerto 8001 solo para debugging; el front y n8n usan el puerto 8000.
+
+## Arranque legacy (opcional)
 
 Desde `src/`, con el entorno virtual del repositorio activado:
 

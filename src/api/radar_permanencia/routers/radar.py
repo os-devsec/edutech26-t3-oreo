@@ -1,10 +1,15 @@
+"""Rutas HTTP del Radar de Permanencia.
+
+Expone lectura y seguimiento al panel (sin token, igual que el módulo de
+cobranza) y deja el token interno únicamente en el cálculo nocturno que llama
+n8n. Todas las rutas se montan desde `main.py` en el mismo servidor.
+"""
+
 from datetime import date
 
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
-from shared.security import require_internal_token
-from api.radar_permanencia.db import get_session
 from api.radar_permanencia.schemas import (
     CaseDetailOut,
     CaseListOut,
@@ -13,17 +18,15 @@ from api.radar_permanencia.schemas import (
     RadarRunOut,
 )
 from api.radar_permanencia.services import radar as service
+from shared.db import get_db
+from shared.security import require_internal_token
 
-router = APIRouter(
-    prefix="/api/v1/radar",
-    tags=["radar de permanencia"],
-    dependencies=[Depends(require_internal_token)],
-)
+router = APIRouter(prefix="/api/v1/radar", tags=["radar de permanencia"])
 
 
 @router.get("/summary", response_model=DashboardSummaryOut)
-def dashboard_summary(conn: Session = Depends(get_session)):
-    """Resumen de la corrida más reciente disponible."""
+def dashboard_summary(conn: Session = Depends(get_db)) -> DashboardSummaryOut:
+    """Indicadores de la corrida más reciente disponible."""
     return service.summary(conn)
 
 
@@ -35,8 +38,8 @@ def list_cases(
     q: str | None = Query(default=None, min_length=1, max_length=80),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
-    conn: Session = Depends(get_session),
-):
+    conn: Session = Depends(get_db),
+) -> CaseListOut:
     """Busca casos por nivel, estado, curso o código de estudiante/familia."""
     return service.list_cases(
         conn,
@@ -50,17 +53,22 @@ def list_cases(
 
 
 @router.get("/cases/{case_id}", response_model=CaseDetailOut)
-def get_case(case_id: int, conn: Session = Depends(get_session)):
-    """Detalle del caso familiar sin cédulas, teléfonos ni correos."""
+def get_case(case_id: int, conn: Session = Depends(get_db)) -> CaseDetailOut:
+    """Detalle del caso familiar con señales y auditoría."""
     return service.get_case(conn, case_id)
 
 
-@router.post("/calculate", response_model=RadarRunOut, status_code=status.HTTP_200_OK)
+@router.post(
+    "/calculate",
+    response_model=RadarRunOut,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(require_internal_token)],
+)
 def calculate(
     fecha_corte: date | None = None,
-    conn: Session = Depends(get_session),
-):
-    """Calcula puntajes y actualiza el caso vigente de cada familia de forma idempotente."""
+    conn: Session = Depends(get_db),
+) -> RadarRunOut:
+    """Calcula y actualiza el caso vigente de cada familia (lo llama n8n)."""
     return service.calculate(conn, fecha_corte or service.today_guayaquil())
 
 
@@ -68,7 +76,7 @@ def calculate(
 def update_case_status(
     case_id: int,
     data: CaseStatusIn,
-    conn: Session = Depends(get_session),
-):
+    conn: Session = Depends(get_db),
+) -> CaseDetailOut:
     """Registra seguimiento humano y deja un evento en la auditoría."""
     return service.update_status(conn, case_id, data)

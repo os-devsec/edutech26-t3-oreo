@@ -24,7 +24,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "http://radar-api:8001/api/v1/radar/calculate",
+        "url": "http://api:8000/api/v1/radar/calculate",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendHeaders": true,
@@ -51,7 +51,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "__CONFIGURAR_CREDENCIAL__",
-          "name": "Radar API · Bearer interno"
+          "name": "API principal · Bearer interno"
         }
       }
     }

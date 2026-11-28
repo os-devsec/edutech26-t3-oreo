@@ -126,6 +126,10 @@ def save_cases(session: Session, cutoff: date, scores: list[dict]) -> dict[str, 
              WHERE representante_codigo=:representante_codigo
              ORDER BY fecha_calculo DESC, id DESC LIMIT 1 FOR UPDATE
         """), {"representante_codigo": row["representante_codigo"]}).mappings().first()
+        # Los casos de demo llevan `origen` en factores; conservarlo permite que
+        # el seed siga siendo idempotente después de una corrida del radar.
+        if case is not None and (case["factores"] or {}).get("origen"):
+            row["factores"]["origen"] = case["factores"]["origen"]
         factors_json = json.dumps(row["factores"], ensure_ascii=False, default=str)
         if case is None:
             case_id = session.execute(text("""
@@ -207,6 +211,7 @@ def _case_item(row: dict) -> dict:
     row["factores"] = _normalize_factors(row.get("factores"))
     row["estudiantes"] = list(row.get("estudiantes") or [])
     row["cursos"] = list(row.get("cursos") or [])
+    row["promesas_pendientes"] = int(row.get("promesas_pendientes") or 0)
     return row
 
 
@@ -229,7 +234,12 @@ def list_cases(session: Session, cutoff: date, *, nivel, estado, curso, query, l
         SELECT c.id, c.representante_codigo, c.fecha_calculo, c.puntaje_riesgo,
                c.nivel, c.estado, c.factores,
                COALESCE(ARRAY_AGG(DISTINCT e.codigo) FILTER (WHERE e.codigo IS NOT NULL), ARRAY[]::varchar[]) AS estudiantes,
-               COALESCE(ARRAY_AGG(DISTINCT e.curso) FILTER (WHERE e.curso IS NOT NULL), ARRAY[]::varchar[]) AS cursos
+               COALESCE(ARRAY_AGG(DISTINCT e.curso) FILTER (WHERE e.curso IS NOT NULL), ARRAY[]::varchar[]) AS cursos,
+               (SELECT COUNT(*)::int FROM promesa_pago pp
+                  JOIN conversacion_cobranza cc ON cc.id = pp.conversacion_id
+                  JOIN caso_permanencia c2 ON c2.id = cc.caso_id
+                 WHERE c2.representante_codigo = c.representante_codigo
+                   AND pp.estado = 'pendiente') AS promesas_pendientes
           FROM latest c LEFT JOIN estudiante e USING (representante_codigo)
          WHERE {where}
          GROUP BY c.id, c.representante_codigo, c.fecha_calculo, c.puntaje_riesgo,
@@ -244,7 +254,12 @@ def get_case(session: Session, case_id: int) -> dict | None:
         SELECT c.id, c.representante_codigo, c.fecha_calculo, c.puntaje_riesgo,
                c.nivel, c.estado, c.factores,
                COALESCE(ARRAY_AGG(DISTINCT e.codigo) FILTER (WHERE e.codigo IS NOT NULL), ARRAY[]::varchar[]) AS estudiantes,
-               COALESCE(ARRAY_AGG(DISTINCT e.curso) FILTER (WHERE e.curso IS NOT NULL), ARRAY[]::varchar[]) AS cursos
+               COALESCE(ARRAY_AGG(DISTINCT e.curso) FILTER (WHERE e.curso IS NOT NULL), ARRAY[]::varchar[]) AS cursos,
+               (SELECT COUNT(*)::int FROM promesa_pago pp
+                  JOIN conversacion_cobranza cc ON cc.id = pp.conversacion_id
+                  JOIN caso_permanencia c2 ON c2.id = cc.caso_id
+                 WHERE c2.representante_codigo = c.representante_codigo
+                   AND pp.estado = 'pendiente') AS promesas_pendientes
           FROM caso_permanencia c LEFT JOIN estudiante e USING (representante_codigo)
          WHERE c.id=:case_id GROUP BY c.id
     """), {"case_id": case_id}).mappings().first()

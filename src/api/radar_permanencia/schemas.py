@@ -34,6 +34,7 @@ class CaseListItem(BaseModel):
     puntaje_riesgo: Decimal
     nivel: Literal["bajo", "medio", "alto"]
     estado: Literal["abierto", "en_gestion", "cerrado"]
+    promesas_pendientes: int = Field(default=0, ge=0)
     factores: RiskFactors
 
 

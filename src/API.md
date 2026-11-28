@@ -1,6 +1,6 @@
-# API de cobranza · Colegio 360
+# API de cobranza y permanencia · Colegio 360
 
-API modular en FastAPI para consultar y editar promesas de pago. n8n escribe directamente en Supabase; esta API expone la lectura y edición que consume el front y mantiene los endpoints internos que ya usa el workflow de recordatorios.
+API modular en FastAPI para consultar y editar promesas de pago y para consultar el radar de permanencia. Todos los servicios viven en un solo `main.py`. n8n escribe directamente en Supabase; esta API es el BFF del front y conserva los endpoints internos que usan los workflows.
 
 ## Estructura
 
@@ -10,7 +10,8 @@ src/
 ├── api/
 │   ├── cobranza/       # promesas: listado, detalle, edición y resumen
 │   ├── pensiones/      # GET /api/pensiones/por-vencer
-│   └── notificaciones/ # POST /api/notificaciones
+│   ├── notificaciones/ # POST /api/notificaciones
+│   └── radar_permanencia/ # casos, señales, resumen y cálculo del radar
 ├── shared/
 │   ├── config.py
 │   ├── db.py
@@ -22,7 +23,7 @@ src/
 │       ├── migrate.py
 │       ├── seed_demo.py
 │       └── migrations/
-└── web/                # front Vite + React
+└── web/                # front Vite + React + TypeScript
 ```
 
 ## Requisitos
@@ -88,9 +89,24 @@ Documentación interactiva: `http://localhost:8000/docs`.
 | `PATCH` | `/api/cobranza/promesas/{id}` | Edita monto, fecha, estado y abono |
 | `GET` | `/api/cobranza/resumen` | Conteos para los KPIs |
 
-Filtros del listado: `estado`, `q`, `fecha_desde`, `fecha_hasta`, `solo_vencidas`, `page`, `page_size`.
+Filtros del listado: `estado`, `q`, `fecha_desde`, `fecha_hasta`, `solo_vencidas`, `caso_id`, `page`, `page_size`.
+
+`caso_id` permite abrir directamente las promesas de la familia seleccionada en el radar.
 
 En `/resumen`, `escaladas` cuenta **casos distintos** (no promesas), porque la regla de negocio escala por caso.
+
+### Radar de permanencia (front)
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| `GET` | `/api/v1/radar/summary` | Indicadores de la corrida más reciente |
+| `GET` | `/api/v1/radar/cases` | Casos familiares con puntaje, nivel y factores |
+| `GET` | `/api/v1/radar/cases/{id}` | Detalle, factores y auditoría del caso |
+| `PATCH` | `/api/v1/radar/cases/{id}/status` | Actualiza el seguimiento (`abierto`, `en_gestion`, `cerrado`) |
+
+Filtros del listado: `nivel`, `estado`, `curso`, `q`, `limit`, `offset`.
+
+El detalle de la señal y la fórmula están en [`docs/radar-permanencia.md`](docs/radar-permanencia.md).
 
 ### n8n
 
@@ -100,6 +116,7 @@ Estos endpoints requieren `Authorization: Bearer <INTERNAL_API_TOKEN>`.
 | --- | --- | --- |
 | `GET` | `/api/pensiones/por-vencer?dias=7` | Pensiones próximas a vencer sin promesa pendiente |
 | `POST` | `/api/notificaciones` | Registra un envío (canal, plantilla, estado) |
+| `POST` | `/api/v1/radar/calculate` | Recalcula los casos del radar (lo dispara n8n a las 05:00) |
 
 ## Ejemplos
 
@@ -121,8 +138,14 @@ curl -X PATCH "http://localhost:8000/api/cobranza/promesas/1" \
     "fecha_abono": "2026-12-04"
   }'
 
-# Endpoint interno de n8n
+# Promesas de una familia vista en el radar
+curl "http://localhost:8000/api/cobranza/promesas?caso_id=11"
+
+# Endpoints internos de n8n
 curl "http://localhost:8000/api/pensiones/por-vencer?dias=7" \
+  -H "Authorization: Bearer $INTERNAL_API_TOKEN"
+
+curl -X POST "http://localhost:8000/api/v1/radar/calculate" \
   -H "Authorization: Bearer $INTERNAL_API_TOKEN"
 ```
 
@@ -142,7 +165,7 @@ npm install
 npm run dev
 ```
 
-El front usa `VITE_API_URL` para apuntar a la API. Para producción:
+El front usa `VITE_API_URL` para apuntar a la API. En una sola pantalla conviven dos pestañas: **Libro de promesas** y **Radar de permanencia**. Desde un caso del radar se salta a sus promesas con `caso_id`. Para producción:
 
 ```bash
 npm run build

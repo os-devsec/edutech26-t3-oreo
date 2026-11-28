@@ -1,6 +1,6 @@
-# Front de cobranza · Colegio 360
+# Front de cobranza y permanencia · Colegio 360
 
-Panel en Vite + React + TypeScript para revisar promesas de pago, ver al representante asociado y editar cada acuerdo. Consume la API FastAPI de `src/`.
+Panel en Vite + React + TypeScript para gestionar promesas de pago y revisar el radar de permanencia **en la misma pantalla**. Consume la API FastAPI de `src/` (todos los servicios montados en `main.py`).
 
 ## Requisitos
 
@@ -40,6 +40,19 @@ VITE_API_URL=https://api.tudominio.com
 
 Vite inyecta esa variable en tiempo de build, así que vuelve a compilar si cambia.
 
+## Estructura TypeScript
+
+```text
+src/
+├── App.tsx                 # página única: pestañas y salto radar → promesas
+├── main.tsx                # QueryClientProvider + entrada React
+├── api/                    # clientes tipados de promesas y radar
+├── hooks/                  # useQuery/useMutation por módulo
+├── components/             # tabla, filtros, KPIs, diálogos y estados
+├── pages/RadarDashboard.tsx# panel del radar dentro de la misma página
+└── types.ts                # contratos compartidos con la API
+```
+
 ## CORS
 
 La API permite todos los orígenes en la demo (`CORS_ORIGINS=*`). En producción restringe el valor al dominio del front:
@@ -50,14 +63,12 @@ CORS_ORIGINS=https://cobranza.tudominio.com
 
 ## Qué incluye
 
-- KPIs de promesas: pendientes, cumplidas, incumplidas, escaladas y saldo por cobrar.
-- Búsqueda por representante, estudiante o código.
-- Filtros por estado y por promesas vencidas.
-- Tabla responsive (tarjetas en móvil) con representante, estudiante, pensión, compromiso, estado, abono y saldo.
-- Edición de monto, fecha de compromiso, estado, monto abonado y fecha de abono.
-- Atajo para registrar el pago total.
-- Validaciones alineadas con la API y avisos de éxito/error.
+- **Libro de promesas:** KPIs, búsqueda, filtros por estado y vencidas, tabla responsive con representante, estudiante, pensión, compromiso, abono y saldo.
+- **Edición:** monto, fecha de compromiso, estado, monto abonado y fecha de abono, con validaciones y auditoría.
+- **Radar de permanencia:** resumen de la última corrida, filtros por nivel/estado/búsqueda, puntaje y factores por familia, seguimiento editable y detalle con auditoría.
+- **Integración:** desde cada familia del radar se abre el listado de promesas filtrado por `caso_id`, sin salir de la página.
+- Avisos de éxito/error y estados de carga/vacío en ambos módulos.
 
 ## Seguridad
 
-Este front no tiene autenticación por decisión de la demo. Cualquiera con la URL puede leer y editar promesas. Antes de usarlo fuera del hackathon, agrega login (Cognito, Auth0 o el proveedor que uses) y protege los endpoints de escritura.
+Este front no tiene autenticación por decisión de la demo. Cualquiera con la URL puede leer y editar promesas y cambiar el seguimiento del radar. Antes de usarlo fuera del hackathon, agrega login (Cognito, Auth0 o el proveedor que uses) y protege los endpoints de escritura. El cálculo del radar (`POST /api/v1/radar/calculate`) ya exige token interno.

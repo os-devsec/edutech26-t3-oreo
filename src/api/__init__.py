@@ -1,12 +1,16 @@
 """Registro de módulos de la API.
 
-Cada módulo es un paquete en `api/<nombre>/` con solo su propio servicio
-(routers, schemas, services, repositories) y expone una lista `routers`.
-Lo compartido (BD, config, errores, seguridad) vive en `shared/` y los
-adaptadores externos en `integrations/`.
+Cada módulo es un paquete en `api/<nombre>/` con sus routers, schemas,
+services y repositories. `main.py` monta los routers de todos los módulos en
+una sola app FastAPI. Lo compartido (BD, config, errores, seguridad) vive en
+`shared/`.
 
-Estado actual: el módulo `permanencia` (radar, cobranza, becas) todavía no
-está implementado. Cuando exista, se agrega aquí y `main.py` lo monta solo.
+Módulos activos: cobranza, pensiones, notificaciones y radar_permanencia.
 """
 
-MODULES: list = []
+MODULES: list[str] = [
+    "cobranza",
+    "notificaciones",
+    "pensiones",
+    "radar_permanencia",
+]

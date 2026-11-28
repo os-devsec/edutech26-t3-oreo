@@ -43,20 +43,21 @@ export function Header() {
         <div className="h-stack items-center gap-3">
           <span className="h-px w-8 bg-brand" />
           <span className="text-[11px] font-semibold uppercase tracking-[0.3em] text-ink-soft">
-            Libro de cobranza
+            Cobranza y permanencia
           </span>
         </div>
         <h1 className="max-w-3xl font-display text-[clamp(2.1rem,4.6vw,3.4rem)] font-semibold leading-[1.02] tracking-[-0.02em] text-ink">
-          Promesas de pago,{" "}
+          Familias, promesas y señales,{" "}
           <span className="relative inline-block">
-            <span className="relative z-10">en orden</span>
+            <span className="relative z-10">en un solo lugar</span>
             <span className="absolute inset-x-0 bottom-1 z-0 h-3 bg-lime" />
           </span>
           .
         </h1>
         <p className="max-w-xl text-[15px] leading-relaxed text-ink-soft">
-          Revisa los acuerdos con las familias, el representante a cargo y el
-          saldo de cada promesa. Todo se edita en el momento.
+          Gestiona los acuerdos de pago y revisa el radar de permanencia sin
+          salir de esta pantalla. Cada familia conecta sus promesas con sus
+          señales de riesgo.
         </p>
       </div>
     </header>

@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { Activity, BookOpenCheck, X } from "lucide-react";
 
 import { EditPromesaDialog } from "./components/EditPromesaDialog";
 import { FiltersBar } from "./components/FiltersBar";
@@ -18,16 +19,25 @@ import {
   usePromesas,
   useResumen,
 } from "./hooks/usePromesas";
+import { useRadarResumen } from "./hooks/useRadar";
+import { cn } from "./lib/cn";
+import RadarDashboard from "./pages/RadarDashboard";
 import type {
   EstadoPromesa,
   Promesa,
   PromesaFilters,
   PromesaUpdate,
+  RadarCaso,
 } from "./types";
 
 const PAGE_SIZE = 10;
 
+type Vista = "promesas" | "radar";
+type FiltroCaso = { id: number; codigo: string };
+
 export default function App() {
+  const [vista, setVista] = useState<Vista>("promesas");
+  const [casoFiltro, setCasoFiltro] = useState<FiltroCaso | null>(null);
   const [estado, setEstado] = useState<EstadoPromesa | "todas">("todas");
   const [query, setQuery] = useState("");
   const [soloVencidas, setSoloVencidas] = useState(false);
@@ -43,17 +53,23 @@ export default function App() {
       estado: estado === "todas" ? undefined : estado,
       q: debouncedQuery || undefined,
       solo_vencidas: soloVencidas || undefined,
+      caso_id: casoFiltro?.id,
       page,
       page_size: PAGE_SIZE,
     }),
-    [estado, debouncedQuery, soloVencidas, page],
+    [estado, debouncedQuery, soloVencidas, casoFiltro, page],
   );
 
   const promesasQuery = usePromesas(filters);
   const resumenQuery = useResumen();
+  const radarResumenQuery = useRadarResumen();
   const mutation = useActualizarPromesa();
 
-  const hayFiltros = estado !== "todas" || query.length > 0 || soloVencidas;
+  const hayFiltros =
+    estado !== "todas" ||
+    query.length > 0 ||
+    soloVencidas ||
+    casoFiltro !== null;
 
   const pushToast = useCallback((message: string, tone: ToastTone) => {
     setToasts((prev) => [
@@ -70,6 +86,7 @@ export default function App() {
     setEstado("todas");
     setQuery("");
     setSoloVencidas(false);
+    setCasoFiltro(null);
     setPage(1);
   }, []);
 
@@ -121,6 +138,16 @@ export default function App() {
     );
   }
 
+  function verPromesasDelCaso(caso: RadarCaso) {
+    setEstado("todas");
+    setQuery("");
+    setSoloVencidas(false);
+    setCasoFiltro({ id: caso.id, codigo: caso.representante_codigo });
+    setPage(1);
+    setVista("promesas");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   const items = promesasQuery.data?.items ?? [];
   const total = promesasQuery.data?.total ?? 0;
 
@@ -149,51 +176,144 @@ export default function App() {
       <div className="mx-auto w-full max-w-[1220px] px-4 pb-12 pt-6 sm:px-6 sm:pt-8 lg:px-8">
         <Header />
 
-        <div className="mt-8">
-          <SummaryLedger
-            resumen={resumenQuery.data}
-            isLoading={resumenQuery.isLoading}
-          />
+        <div
+          role="tablist"
+          aria-label="Módulos del panel"
+          className="mt-8 inline-flex w-full max-w-xl gap-1 rounded-full border border-line bg-white/70 p-1 shadow-[0_18px_40px_-36px_rgba(16,42,46,0.7)]"
+        >
+          <button
+            id="tab-promesas"
+            type="button"
+            role="tab"
+            aria-selected={vista === "promesas"}
+            aria-controls="panel-promesas"
+            onClick={() => setVista("promesas")}
+            className={cn(
+              "h-stack h-10 flex-1 items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold transition sm:text-sm",
+              vista === "promesas"
+                ? "bg-ink text-paper shadow-sm"
+                : "text-ink-soft hover:bg-paper hover:text-ink",
+            )}
+          >
+            <BookOpenCheck className="h-4 w-4" aria-hidden />
+            Libro de promesas
+            <span
+              className={cn(
+                "rounded-full px-2 py-0.5 text-[10px]",
+                vista === "promesas" ? "bg-lime text-ink" : "bg-line/70 text-ink-soft",
+              )}
+            >
+              {resumenQuery.data?.pendientes ?? "—"}
+            </span>
+          </button>
+          <button
+            id="tab-radar"
+            type="button"
+            role="tab"
+            aria-selected={vista === "radar"}
+            aria-controls="panel-radar"
+            onClick={() => setVista("radar")}
+            className={cn(
+              "h-stack h-10 flex-1 items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold transition sm:text-sm",
+              vista === "radar"
+                ? "bg-ink text-paper shadow-sm"
+                : "text-ink-soft hover:bg-paper hover:text-ink",
+            )}
+          >
+            <Activity className="h-4 w-4" aria-hidden />
+            Radar de permanencia
+            <span
+              className={cn(
+                "rounded-full px-2 py-0.5 text-[10px]",
+                vista === "radar" ? "bg-lime text-ink" : "bg-line/70 text-ink-soft",
+              )}
+            >
+              {radarResumenQuery.data?.riesgo_alto ?? "—"}
+            </span>
+          </button>
         </div>
 
-        <section aria-label="Promesas" className="mt-8 v-stack gap-4">
-          <FiltersBar
-            estado={estado}
-            onEstado={cambiarEstado}
-            query={query}
-            onQuery={cambiarQuery}
-            soloVencidas={soloVencidas}
-            onSoloVencidas={cambiarSoloVencidas}
-            total={total}
-            isFetching={promesasQuery.isFetching}
-            hayFiltros={hayFiltros}
-            onLimpiar={limpiarFiltros}
-          />
-
+        {vista === "promesas" ? (
           <div
-            className={
-              promesasQuery.isFetching && !promesasQuery.isLoading
-                ? "opacity-70 transition-opacity"
-                : "transition-opacity"
-            }
+            id="panel-promesas"
+            role="tabpanel"
+            aria-labelledby="tab-promesas"
+            className="mt-6 animate-rise"
           >
-            {contenido}
-          </div>
-
-          {total > PAGE_SIZE ? (
-            <Pagination
-              page={page}
-              pageSize={PAGE_SIZE}
-              total={total}
-              onPage={setPage}
+            <SummaryLedger
+              resumen={resumenQuery.data}
+              isLoading={resumenQuery.isLoading}
             />
-          ) : null}
-        </section>
+
+            {casoFiltro ? (
+              <div className="mt-6 h-stack flex-wrap items-center justify-between gap-3 rounded-[18px] border border-brand/25 bg-[#e3f3ed] px-4 py-3">
+                <p className="text-xs text-ink-soft">
+                  Promesas del caso{" "}
+                  <strong className="font-semibold text-ink">
+                    #{casoFiltro.id} · {casoFiltro.codigo}
+                  </strong>
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setCasoFiltro(null)}
+                  className="h-stack items-center gap-1.5 rounded-full bg-ink px-3 py-1.5 text-[11px] font-semibold text-paper transition hover:bg-brand-strong"
+                >
+                  <X className="h-3 w-3" aria-hidden />
+                  Ver todas
+                </button>
+              </div>
+            ) : null}
+
+            <section aria-label="Promesas" className="mt-6 v-stack gap-4">
+              <FiltersBar
+                estado={estado}
+                onEstado={cambiarEstado}
+                query={query}
+                onQuery={cambiarQuery}
+                soloVencidas={soloVencidas}
+                onSoloVencidas={cambiarSoloVencidas}
+                total={total}
+                isFetching={promesasQuery.isFetching}
+                hayFiltros={hayFiltros}
+                onLimpiar={limpiarFiltros}
+              />
+
+              <div
+                className={
+                  promesasQuery.isFetching && !promesasQuery.isLoading
+                    ? "opacity-70 transition-opacity"
+                    : "transition-opacity"
+                }
+              >
+                {contenido}
+              </div>
+
+              {total > PAGE_SIZE ? (
+                <Pagination
+                  page={page}
+                  pageSize={PAGE_SIZE}
+                  total={total}
+                  onPage={setPage}
+                />
+              ) : null}
+            </section>
+          </div>
+        ) : (
+          <div
+            id="panel-radar"
+            role="tabpanel"
+            aria-labelledby="tab-radar"
+            className="mt-6 animate-rise"
+          >
+            <RadarDashboard
+              onVerPromesas={verPromesasDelCaso}
+              onNotify={pushToast}
+            />
+          </div>
+        )}
 
         <footer className="mt-10 h-stack flex-wrap items-center justify-between gap-3 border-t border-line pt-5 text-[11px] text-ink-soft">
-          <p>
-            Colegio 360 · Libro de cobranza
-          </p>
+          <p>Colegio 360 · Cobranza y permanencia</p>
           <p className="h-stack items-center gap-2">
             <span className="h-1.5 w-1.5 rounded-full bg-brand" />
             Prototipo de hackathon · sin autenticación

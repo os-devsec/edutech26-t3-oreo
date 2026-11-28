@@ -25,6 +25,7 @@ def listar_promesas(
     fecha_desde: date | None = None,
     fecha_hasta: date | None = None,
     solo_vencidas: bool = False,
+    caso_id: int | None = Query(default=None, ge=1),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
@@ -36,6 +37,7 @@ def listar_promesas(
         fecha_desde=fecha_desde,
         fecha_hasta=fecha_hasta,
         solo_vencidas=solo_vencidas,
+        caso_id=caso_id,
         page=page,
         page_size=page_size,
     )
