@@ -20,6 +20,8 @@ Abre `http://localhost:5173`.
 
 `VITE_API_URL` define la base de la API. Por defecto usa `http://localhost:8000`.
 
+> Si la página se ve sin estilos (texto plano, sin tarjetas ni colores), el dev server quedó con el CSS sin procesar de una configuración anterior. Detén `npm run dev`, borra `node_modules/.vite` y vuelve a iniciarlo. El build de producción (`npm run build`) no tiene este problema.
+
 ## Build de producción
 
 ```bash
