@@ -62,7 +62,7 @@
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT * FROM cobranza_del_dia($1::date, NULLIF($2, ''));",
+        "query": "SELECT d.*,\n       CASE WHEN d.tipo = 'opciones_10' THEN (SELECT x.texto FROM cobranza_dialogo(d.telefono_whatsapp, 'inicio', $1::date) x WHERE x.ok) END AS texto_inicio\n  FROM cobranza_del_dia($1::date, NULLIF($2, '')) d\n WHERE NOT EXISTS (SELECT 1 FROM baja_whatsapp b WHERE right(b.telefono, 9) = right(regexp_replace(d.telefono_whatsapp, '\\D', '', 'g'), 9));",
         "options": {
           "queryReplacement": "={{ [$json.fecha, $json.solo_representante] }}"
         }
@@ -84,7 +84,7 @@
         110
       ],
       "parameters": {
-        "jsCode": "// Solo los números permitidos reciben WhatsApp; el resto queda como notificación 'pendiente' (simulada)\nconst cfg = $('Configuración').first().json;\nconst limpiar = s => String(s).replace(/[|*]/g, ' ').replace(/\\s+/g, ' ').trim();   // #btn no admite | ni * ni saltos de línea\nconst out = [];\nfor (const item of $input.all()) {\n  const d = String(item.json.telefono_whatsapp || '').replace(/\\D/g, '');\n  const permitido = cfg.permitidos.some(p => d.endsWith(String(p).replace(/\\D/g, '').slice(-9)));\n  if (!permitido) continue;\n  let mensaje;\n  if (item.json.tipo === 'opciones_10') {\n    const intro = limpiar(String(item.json.texto).split('\\n')[0]);\n    mensaje = '#btn|Pensión pendiente|' + intro + ' Elige una opción (o escribe 1, 2 o 3):'\n      + '|quick_reply*Pagar hoy*opcion_1|quick_reply*Prórroga 5 días*opcion_2|quick_reply*Fraccionar en 2*opcion_3';\n  } else {\n    mensaje = (cfg.notas_de_voz && item.json.voz) ? '#voice||' + item.json.texto : item.json.texto;\n  }\n  out.push({ json: { ...item.json, mensaje } });\n}\nreturn out;"
+        "jsCode": "// Solo los números permitidos reciben WhatsApp; el resto queda como notificación 'pendiente' (simulada)\nconst cfg = $('Configuración').first().json;\nconst BOTONES_OPCIONES = '#btn|Gestiona tu saldo|Elige cómo gestionar tu saldo pendiente|quick_reply*Pagar hoy*opcion_1|quick_reply*Aplazar 5 días*opcion_2|quick_reply*Convenio 2 cuotas*opcion_3';\nconst out = [];\nfor (const item of $input.all()) {\n  const d = String(item.json.telefono_whatsapp || '').replace(/\\D/g, '');\n  const permitido = cfg.permitidos.some(p => d.endsWith(String(p).replace(/\\D/g, '').slice(-9)));\n  if (!permitido) continue;\n  if (item.json.tipo === 'opciones_10') {\n    // Texto oficial de inicio y, enseguida, los botones\n    out.push({ json: { ...item.json, mensaje: item.json.texto_inicio || item.json.texto } });\n    out.push({ json: { ...item.json, mensaje: BOTONES_OPCIONES } });\n  } else {\n    const mensaje = (cfg.notas_de_voz && item.json.voz) ? '#voice||' + item.json.texto : item.json.texto;\n    out.push({ json: { ...item.json, mensaje } });\n  }\n}\nreturn out;"
       }
     },
     {
@@ -275,7 +275,7 @@
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT * FROM cobranza_recordatorios_pago_hoy($1::date, NULLIF($2, ''))\nUNION ALL\nSELECT * FROM recordatorios_programados_del_dia($1::date, NULLIF($2, ''))\nUNION ALL\nSELECT * FROM contacto_recordatorios_del_dia($1::date);",
+        "query": "SELECT r.* FROM (\n  SELECT * FROM cobranza_recordatorios_pago_hoy($1::date, NULLIF($2, ''))\n  UNION ALL\n  SELECT * FROM recordatorios_programados_del_dia($1::date, NULLIF($2, ''))\n  UNION ALL\n  SELECT * FROM contacto_recordatorios_del_dia($1::date)\n) r\n WHERE NOT EXISTS (SELECT 1 FROM baja_whatsapp b WHERE right(b.telefono, 9) = right(regexp_replace(r.telefono_whatsapp, '\\D', '', 'g'), 9));",
         "options": {
           "queryReplacement": "={{ [$json.fecha, $json.solo_representante] }}"
         }
