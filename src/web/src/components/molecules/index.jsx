@@ -1,0 +1,2 @@
+export function StatCard({label,value,detail,icon:Icon,tone='green'}){return <article className="stat"><div className="stat-top"><span>{label}</span><span className={`stat-icon ${tone}`}><Icon size={19}/></span></div><strong>{value}</strong><small>{detail}</small></article>}
+export function Panel({title,subtitle,children,action,className=''}){return <section className={`panel ${className}`}><header className="panel-header"><div><h2>{title}</h2>{subtitle&&<p>{subtitle}</p>}</div>{action}</header>{children}</section>}
