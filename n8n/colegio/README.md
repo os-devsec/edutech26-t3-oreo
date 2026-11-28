@@ -50,3 +50,11 @@ Autenticación de los webhooks 08–11: no usan credencial Header Auth. Cada flu
 Notas de voz: WaFloW entrega `#voice||` como texto literal cuando el mensaje sale del nodo de n8n (probado el 28-11). Los nodos de envío quitan ese prefijo; para reactivarlo, deja el campo *Message* en `{{ $json.mensaje }}`.
 
 SQL nuevo en `supabase/colegio/`: `13_recordatorio_contactos_admin.sql`, `14_contacto_dia_pago.sql`, `15_recordatorio_programado.sql`.
+
+## Órbita (actualización de marca)
+
+Los flujos se renombraron en n8n con el prefijo `Órbita` y su módulo (Radar, Pacto, Fondo); los archivos conservan su número.
+
+- **06 y 07 (Pacto):** mensajes oficiales de cobranza desde `cobranza_dialogo` (SQL 16). Aplazamiento y acuerdo en 2 cuotas se registran solo tras "CONFIRMO…"; CANCELAR no registra nada; SALIR da de baja el número (`baja_whatsapp`).
+- **09 (Fondo):** informe individual con año lectivo, valores vencidos, saldo, acuerdos y una propuesta redactada por IA para aprobación humana.
+- **12 (Radar) · Revisión de nuevos registros:** `POST /webhook/registros {"accion":"listar"|"aprobar"|"rechazar","telefono"}` con `X-N8N-Token`. Aprobar crea el representante (`admin_registros`, SQL 17); los estudiantes se matriculan aparte.

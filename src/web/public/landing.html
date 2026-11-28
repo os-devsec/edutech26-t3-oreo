@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Órbita · Cobranza y permanencia escolar</title>
+<meta name="description" content="Órbita es un sistema de cobranza y permanencia escolar para colegios particulares pequeños: detecta a tiempo a las familias que se alejan y les ofrece siempre una salida.">
+<meta name="theme-color" content="#0B1F24">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>document.documentElement.className += ' js';</script>
+<style>
+/* ---------- Tokens ---------- */
+:root {
+  --espacio: #0B1F24;
+  --orbita: #0E7C66;
+  --senal: #C7F464;
+  --halo: #4FD1C5;
+  --polvo: #EEF3EF;
+  --atencion: #F2B33D;
+  --alerta: #E8604C;
+
+  --bg: #F5F8F6;
+  --alt: #EEF3EF;
+  --surface: #FFFFFF;
+  --sunk: #E9EFEB;
+  --text: #0B1F24;
+  --muted: #4B605C;
+  --line: #D7E1DC;
+  --accent: #0E7C66;
+  --sat: #0E7C66;
+  --focus: #0E7C66;
+
+  --f-display: "Sora", system-ui, sans-serif;
+  --f-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  --wrap: 1160px;
+  --gut: 24px;
+  --r: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #071417;
+    --alt: #0A1B1F;
+    --surface: #0D2125;
+    --sunk: #0A1B1F;
+    --text: #E7EFEB;
+    --muted: #93A9A4;
+    --line: #1D373C;
+    --accent: #43C9A6;
+    --sat: #C7F464;
+    --focus: #4FD1C5;
+  }
+}
+.dark {
+  --bg: #0B1F24;
+  --alt: #0B1F24;
+  --surface: #0D2125;
+  --sunk: #0A1B1F;
+  --text: #E7EFEB;
+  --muted: #93A9A4;
+  --line: #1D373C;
+  --accent: #43C9A6;
+  --sat: #C7F464;
+  --focus: #4FD1C5;
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* ---------- Base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 84px; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 16px/1.6 var(--f-body);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+h1, h2, h3, p, ul, ol, figure, dl, dd { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+a { color: inherit; }
+svg { display: block; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
+.wrap { width: 100%; max-width: var(--wrap); margin-inline: auto; padding-inline: var(--gut); }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; left: 16px; top: -60px; z-index: 100; background: var(--senal); color: var(--espacio); padding: 10px 16px; border-radius: 8px; font-weight: 600; text-decoration: none; }
+.skip:focus { top: 12px; }
+
+.label {
+  font: 500 12px/1.4 var(--f-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.data { font: 500 14px/1.4 var(--f-mono); font-variant-numeric: tabular-nums; }
+.title { font: 600 clamp(28px, 4.2vw, 40px)/1.1 var(--f-display); letter-spacing: -0.02em; text-wrap: balance; }
+.highlight { font: 300 clamp(20px, 2.6vw, 28px)/1.3 var(--f-display); letter-spacing: -0.01em; text-wrap: pretty; }
+.lead { color: var(--muted); font-size: 17px; max-width: 62ch; }
+
+.sec { padding-block: clamp(72px, 10vw, 128px); background: var(--bg); position: relative; }
+.sec--alt { background: var(--alt); }
+.sec-head { display: grid; gap: 18px; margin-bottom: clamp(36px, 5vw, 64px); max-width: 780px; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 46px; padding: 0 22px;
+  background: var(--orbita); color: #FFFFFF;
+  font: 600 15px/1 var(--f-body); text-decoration: none;
+  border-radius: 999px; border: 1px solid transparent;
+  transition: box-shadow .18s ease, transform .18s ease;
+  white-space: nowrap;
+}
+.btn:hover { box-shadow: 0 0 0 3px rgba(79, 209, 197, .35); }
+.btn:active { transform: translateY(1px); }
+.btn svg { width: 16px; height: 16px; }
+.link {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 46px;
+  font: 500 15px/1 var(--f-body); color: var(--text);
+  text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 6px; text-decoration-thickness: 1px;
+  transition: text-decoration-color .18s ease;
+}
+.link:hover { text-decoration-color: var(--accent); }
+
+/* ---------- Wordmark ---------- */
+.wordmark { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); }
+.wordmark svg { width: 30px; height: 30px; flex: none; }
+.wordmark span { font: 600 21px/1 var(--f-display); letter-spacing: -0.02em; }
+
+/* ---------- Header ---------- */
+.top { position: sticky; top: 0; z-index: 50; border-bottom: 1px solid var(--line); --knock: #0B1F24; }
+.bar { display: flex; align-items: center; gap: 12px 28px; min-height: 68px; flex-wrap: wrap; }
+.nav { flex: 1; }
+.nav ul { display: flex; gap: 4px; justify-content: center; }
+.nav a {
+  display: block; padding: 10px 12px; border-radius: 8px;
+  font: 500 14px/1 var(--f-body); color: var(--muted); text-decoration: none;
+  transition: color .15s ease;
+}
+.nav a:hover { color: var(--text); }
+.actions { display: flex; align-items: center; gap: 20px; }
+.actions .link { font-size: 14px; color: var(--muted); }
+.actions .btn { min-height: 40px; padding: 0 18px; font-size: 14px; }
+.menu-btn { display: none; }
+.only-m { display: none; }
+
+@media (max-width: 1080px) { .actions .link { display: none; } .only-m { display: block; } }
+@media (max-width: 900px) {
+  .bar { gap: 0 12px; }
+  .wordmark { margin-right: auto; }
+  .nav { order: 3; flex: 0 0 100%; padding: 4px 0 14px; }
+  .nav ul { flex-wrap: wrap; justify-content: flex-start; }
+  .js .nav { display: none; }
+  .js .nav.open { display: block; }
+  .js .nav.open ul { flex-direction: column; }
+  .js .nav a { padding: 14px 4px; font-size: 16px; border-bottom: 1px solid var(--line); border-radius: 0; }
+  .js .menu-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 42px; height: 40px; padding: 0;
+    background: transparent; color: var(--text);
+    border: 1px solid var(--line); border-radius: 10px; cursor: pointer;
+  }
+  .menu-btn svg { width: 20px; height: 20px; }
+}
+
+/* ---------- Hero ---------- */
+.hero { position: relative; overflow: hidden; padding-block: clamp(48px, 7vw, 96px) clamp(64px, 8vw, 112px); }
+.hero-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 32px; align-items: center; }
+.hero h1 { font: 600 clamp(40px, 6.6vw, 64px)/1.0 var(--f-display); letter-spacing: -0.035em; margin: 22px 0 24px; text-wrap: balance; }
+.hero .sub { font-size: clamp(16px, 1.6vw, 18px); color: var(--muted); max-width: 52ch; }
+.hero .sub strong { color: var(--text); font-weight: 500; }
+.cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; margin-top: 34px; }
+.stats { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 0; margin-top: 52px; border-top: 1px solid var(--line); padding-top: 22px; }
+.stats div { padding-right: clamp(16px, 3vw, 40px); margin-right: clamp(16px, 3vw, 40px); border-right: 1px solid var(--line); }
+.stats div:last-child { border: 0; margin: 0; padding: 0; }
+.stats dt { font: 500 11px/1.4 var(--f-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
+.stats dd { font: 500 clamp(18px, 2.4vw, 24px)/1.1 var(--f-mono); font-variant-numeric: tabular-nums; color: var(--text); }
+.stats div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.hero-art { width: 100%; max-width: 600px; justify-self: end; }
+.hero-art svg { width: 100%; height: auto; overflow: visible; }
+.o-line { fill: none; stroke: #4FD1C5; stroke-width: 1.2; }
+.o-fam { fill: #E7EFEB; stroke: #0B1F24; stroke-width: 4; paint-order: stroke; }
+.o-fam2 { fill: #4FD1C5; stroke: #0B1F24; stroke-width: 3; paint-order: stroke; }
+.o-drift { fill: #C7F464; stroke: #0B1F24; stroke-width: 4; paint-order: stroke; }
+.o-ring { fill: none; stroke: #C7F464; stroke-width: 1.2; transform-box: fill-box; transform-origin: center; opacity: .55; }
+.o-tag { font: 500 11px var(--f-mono); letter-spacing: 0.12em; fill: #93A9A4; }
+.o-tag-c { fill: #E7EFEB; }
+
+@media (max-width: 900px) {
+  .hero-grid { grid-template-columns: 1fr; }
+  .hero-art { justify-self: center; max-width: 460px; margin-top: 8px; }
+}
+@media (max-width: 420px) {
+  .stats { grid-template-columns: 1fr 1fr; gap: 20px 0; }
+  .stats div:nth-child(2) { border: 0; margin: 0; padding: 0; }
+  .stats div:nth-child(3) { grid-column: 1 / -1; }
+}
+
+/* ---------- Problema ---------- */
+.figs { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.fig { padding: 36px 32px 36px 0; }
+.fig + .fig { padding-left: 32px; border-left: 1px solid var(--line); }
+.fig b { display: block; font: 600 clamp(56px, 8vw, 96px)/0.95 var(--f-display); letter-spacing: -0.04em; color: var(--accent); font-variant-numeric: tabular-nums; }
+.fig h3 { font: 600 17px/1.35 var(--f-body); margin: 18px 0 8px; }
+.fig p { color: var(--muted); font-size: 15px; }
+.fig .data { color: var(--text); }
+
+.contrast { margin-top: clamp(48px, 6vw, 80px); display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--surface); }
+.contrast > div { padding: 28px clamp(20px, 3vw, 36px) 12px; }
+.contrast .con { background: var(--espacio); color: #E7EFEB; --accent: #43C9A6; --line: #1D373C; }
+.contrast h3 { font: 500 12px/1.4 var(--f-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); padding-bottom: 14px; }
+.contrast .con h3 { color: #43C9A6; }
+.contrast li { padding: 16px 0; border-top: 1px solid var(--line); font-size: 15.5px; line-height: 1.5; display: flex; gap: 12px; }
+.contrast li::before { content: ""; flex: none; width: 7px; height: 7px; margin-top: 9px; border-radius: 50%; border: 1.5px solid var(--muted); }
+.contrast .con li::before { border-color: #43C9A6; background: #43C9A6; }
+.note-fam { margin-top: 28px; display: flex; gap: 14px; align-items: baseline; color: var(--muted); font-size: 15px; }
+.note-fam .data { color: var(--accent); flex: none; }
+
+@media (max-width: 820px) {
+  .figs { grid-template-columns: 1fr; }
+  .fig, .fig + .fig { padding: 28px 0; border-left: 0; }
+  .fig + .fig { border-top: 1px solid var(--line); }
+  .contrast { grid-template-columns: 1fr; }
+}
+
+/* ---------- Módulos ---------- */
+.mods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.mod { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 30px 28px 28px; display: flex; flex-direction: column; }
+.mod-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 36px; }
+.ico { width: 44px; height: 44px; color: var(--accent); }
+.ico svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.ico .dot { fill: var(--sat); stroke: none; }
+.cad { font: 500 11px/1 var(--f-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 8px 12px; }
+.mod .n { font: 500 12px var(--f-mono); letter-spacing: 0.12em; color: var(--muted); }
+.mod h3 { font: 600 28px/1.1 var(--f-display); letter-spacing: -0.02em; margin: 6px 0 12px; }
+.mod p { color: var(--muted); font-size: 15.5px; margin-bottom: 24px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.chips li { font: 500 13px/1.2 var(--f-body); padding: 8px 12px; border-radius: 8px; background: var(--sunk); color: var(--text); }
+@media (max-width: 900px) { .mods { grid-template-columns: 1fr; } .mod-top { margin-bottom: 24px; } }
+
+/* ---------- Ciclo ---------- */
+.cycle-art { width: 100%; height: auto; overflow: visible; margin-bottom: -6px; }
+.c-orbit { fill: none; stroke: #4FD1C5; stroke-opacity: .35; stroke-width: 1.2; }
+.c-orbit-low { stroke-dasharray: 2 7; stroke-opacity: .28; }
+.c-node { fill: #0B1F24; stroke: #4FD1C5; stroke-width: 1.5; }
+.c-num { font: 500 15px var(--f-mono); fill: #E7EFEB; text-anchor: middle; }
+.c-stem { stroke: #1D373C; stroke-width: 1; }
+.c-sat { fill: #C7F464; stroke: #0B1F24; stroke-width: 4; paint-order: stroke; }
+.steps { display: grid; grid-template-columns: repeat(5, 1fr); }
+.step { padding: 22px 18px 4px; border-left: 1px solid var(--line); }
+.step:first-child { border-left: 0; }
+.step .label { display: block; margin-bottom: 10px; }
+.step h3 { font: 600 17px/1.25 var(--f-display); letter-spacing: -0.01em; margin-bottom: 8px; }
+.step p { font-size: 14.5px; line-height: 1.55; color: var(--muted); }
+.cycle-foot { margin-top: 44px; padding-top: 22px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 10px 36px; color: var(--muted); font-size: 14.5px; }
+.cycle-foot .data { color: var(--text); }
+@media (max-width: 900px) {
+  .cycle-art { display: none; }
+  .steps { grid-template-columns: 1fr; position: relative; }
+  .step { border-left: 0; padding: 0 0 30px 62px; position: relative; }
+  .step::before { content: ""; position: absolute; left: 21px; top: 44px; bottom: 0; width: 1px; background: var(--line); }
+  .step:last-child::before { display: none; }
+  .step:last-child { padding-bottom: 0; }
+  .step .label { margin-bottom: 6px; padding-top: 2px; }
+  .step .label i { position: absolute; left: 0; top: 0; width: 43px; height: 43px; border-radius: 50%; border: 1.5px solid var(--halo); display: grid; place-items: center; font: 500 15px var(--f-mono); letter-spacing: 0; color: var(--text); font-style: normal; }
+}
+@media (min-width: 901px) { .step .label i { display: none; } }
+
+/* ---------- Radar ---------- */
+.radar-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: clamp(22px, 3vw, 34px); }
+.panel > .label { display: block; margin-bottom: 22px; color: var(--muted); }
+.scale { position: relative; padding-top: 44px; }
+.scale-bar { display: flex; height: 14px; border-radius: 999px; overflow: hidden; gap: 3px; }
+.scale-bar span:nth-child(1) { flex: 40; background: var(--halo); }
+.scale-bar span:nth-child(2) { flex: 30; background: var(--atencion); }
+.scale-bar span:nth-child(3) { flex: 30; background: var(--alerta); }
+.marker { position: absolute; top: 0; left: 78%; transform: translateX(-50%); text-align: center; }
+.marker b { display: block; font: 500 13px/1 var(--f-mono); font-variant-numeric: tabular-nums; background: var(--text); color: var(--surface); padding: 6px 9px; border-radius: 6px; }
+.marker::after { content: ""; display: block; width: 1.5px; height: 30px; margin: 0 auto; background: var(--text); }
+.ticks { position: relative; height: 22px; margin-top: 8px; font: 500 12px/1 var(--f-mono); font-variant-numeric: tabular-nums; color: var(--muted); }
+.ticks span { position: absolute; top: 0; transform: translateX(-50%); }
+.ticks span:first-child { transform: none; }
+.ticks span:last-child { transform: translateX(-100%); }
+.zones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 20px; }
+.zones li { font-size: 14px; color: var(--muted); }
+.zones strong { display: flex; align-items: center; gap: 8px; color: var(--text); font: 600 15px/1.3 var(--f-body); }
+.zones i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.z-e i { background: var(--halo); } .z-a i { background: var(--atencion); } .z-x i { background: var(--alerta); }
+.zones .data { font-size: 13px; }
+
+.weights { margin-top: 36px; padding-top: 28px; border-top: 1px solid var(--line); }
+.weights > .label { display: block; margin-bottom: 18px; color: var(--muted); }
+.w { display: grid; grid-template-columns: 124px 1fr 34px; align-items: center; gap: 14px; padding: 9px 0; font-size: 14.5px; }
+.w .track { height: 8px; border-radius: 999px; background: var(--sunk); overflow: hidden; }
+.w .track span { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+.w .data { text-align: right; }
+
+.case { display: flex; flex-direction: column; }
+.case-head { display: flex; gap: 18px; align-items: center; margin-bottom: 22px; }
+.scope { width: 96px; height: 96px; flex: none; }
+.scope .ring { fill: none; stroke: var(--line); stroke-width: 1.2; }
+.scope .sweep { transform-box: view-box; transform-origin: center; animation: sweep 7s linear infinite; }
+.scope .sweep path { fill: var(--halo); opacity: .16; }
+.scope .sweep line { stroke: var(--halo); stroke-width: 1.5; stroke-linecap: round; }
+.case-score { font: 600 56px/0.9 var(--f-display); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.case-zone { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; font: 500 12px/1 var(--f-mono); letter-spacing: 0.12em; text-transform: uppercase; }
+.case-zone i { width: 9px; height: 9px; border-radius: 50%; background: var(--alerta); }
+.case dl { border-top: 1px solid var(--line); }
+.case dl div { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; }
+.case dt { color: var(--muted); }
+.case dd { font: 500 14px/1.6 var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sql { margin-top: auto; padding-top: 22px; font-size: 14.5px; color: var(--muted); }
+.sql strong { color: var(--text); font-weight: 600; }
+@keyframes sweep { to { transform: rotate(360deg); } }
+@media (max-width: 900px) { .radar-grid { grid-template-columns: 1fr; } }
+@media (max-width: 480px) {
+  .zones { grid-template-columns: 1fr; gap: 14px; }
+  .w { grid-template-columns: 104px 1fr 30px; gap: 10px; }
+}
+
+/* ---------- Conversación ---------- */
+.talk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: clamp(32px, 6vw, 88px); align-items: center; }
+.talk .sec-head { margin-bottom: 32px; }
+.points li { display: grid; grid-template-columns: 28px 1fr; gap: 14px; padding: 16px 0; border-top: 1px solid var(--line); font-size: 15.5px; }
+.points li:last-child { border-bottom: 1px solid var(--line); }
+.points .data { color: var(--accent); padding-top: 2px; }
+.phone { background: var(--surface); border: 1px solid var(--line); border-radius: 26px; overflow: hidden; }
+.phone-top { display: flex; align-items: center; gap: 12px; padding: 14px 18px; background: #0B1F24; color: #E7EFEB; --knock: #0B1F24; --sat: #C7F464; }
+.phone-top svg { width: 32px; height: 32px; flex: none; }
+.phone-top b { display: block; font: 600 14.5px/1.3 var(--f-body); }
+.phone-top small { display: block; font: 400 12px/1.3 var(--f-body); color: #93A9A4; }
+.chat { background: var(--sunk); padding: 18px 14px 20px; display: flex; flex-direction: column; gap: 10px; }
+.day { align-self: center; font: 500 11px/1 var(--f-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); padding: 6px 0 4px; }
+.msg { max-width: 88%; padding: 11px 14px 8px; border-radius: 4px 16px 16px 16px; background: var(--surface); border: 1px solid var(--line); font-size: 14.5px; line-height: 1.5; align-self: flex-start; }
+.msg.me { align-self: flex-end; background: #0E7C66; border-color: #0E7C66; color: #FFFFFF; border-radius: 16px 4px 16px 16px; }
+.msg time { display: block; text-align: right; font: 400 10.5px/1 var(--f-mono); color: var(--muted); margin-top: 6px; }
+.msg.me time { color: #EEF3EF; }
+.plan { margin: 10px 0 8px; border-top: 1px solid var(--line); }
+.plan div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); font: 500 12.5px/1.4 var(--f-mono); font-variant-numeric: tabular-nums; }
+.plan dt { color: var(--muted); }
+.opts { display: flex; flex-wrap: wrap; gap: 6px; max-width: 88%; }
+.opts span { font: 500 13px/1 var(--f-body); color: var(--accent); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 9px 13px; }
+.phone figcaption { padding: 12px 18px; font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); }
+@media (max-width: 900px) { .talk { grid-template-columns: 1fr; } .phone { max-width: 420px; width: 100%; justify-self: center; } }
+
+/* ---------- Lo que ya funciona ---------- */
+.done { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); border-left: 1px solid var(--line); border-radius: 2px; }
+.done li { padding: 28px 26px 30px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--surface); }
+.done .chk { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; font: 500 11px/1 var(--f-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.done .chk svg { width: 22px; height: 22px; fill: none; stroke: var(--accent); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.done h3 { font: 600 18px/1.25 var(--f-display); letter-spacing: -0.01em; margin-bottom: 10px; }
+.done p { font-size: 15px; color: var(--muted); }
+.audit { margin-top: 28px; display: flex; gap: 14px; align-items: flex-start; font-size: 15.5px; }
+.audit .ico { width: 28px; height: 28px; flex: none; }
+@media (max-width: 900px) { .done { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 600px) { .done { grid-template-columns: 1fr; } }
+
+/* ---------- Reglas ---------- */
+.rules-sec { overflow: hidden; }
+.rules-sec::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: radial-gradient(circle, #1D373C 1.2px, transparent 1.6px);
+  background-size: 32px 32px; opacity: .7;
+  -webkit-mask-image: linear-gradient(90deg, transparent 30%, #000 100%);
+          mask-image: linear-gradient(90deg, transparent 30%, #000 100%);
+}
+.rules-sec .wrap { position: relative; }
+.rules-sec .title em { font-style: normal; color: var(--senal); }
+.rules { display: grid; grid-template-columns: 1fr 1fr; gap: 0 clamp(32px, 6vw, 88px); }
+.rules li { display: grid; grid-template-columns: 44px 1fr; gap: 8px; padding: 28px 0; border-top: 1px solid var(--line); }
+.rules .data { color: var(--halo); padding-top: 6px; }
+.rules h3 { font: 300 clamp(20px, 2.3vw, 26px)/1.3 var(--f-display); letter-spacing: -0.01em; margin-bottom: 8px; }
+.rules p { color: var(--muted); font-size: 15.5px; }
+@media (max-width: 760px) { .rules { grid-template-columns: 1fr; } }
+
+/* ---------- Stack ---------- */
+.stack { display: grid; grid-template-columns: repeat(7, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.stack li { padding: 22px 16px 22px 0; }
+.stack li + li { padding-left: 16px; border-left: 1px solid var(--line); }
+.stack b { display: block; font: 500 14px/1.35 var(--f-mono); color: var(--text); }
+.stack span { display: block; margin-top: 6px; font-size: 13.5px; color: var(--muted); }
+@media (max-width: 1000px) {
+  .stack { grid-template-columns: repeat(2, 1fr); border-bottom: 0; }
+  .stack li, .stack li + li { padding: 18px 12px 18px 0; border-left: 0; border-bottom: 1px solid var(--line); }
+}
+
+/* ---------- Equipo ---------- */
+.team { margin-top: clamp(72px, 9vw, 120px); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 36px; align-items: end; }
+.team .title { margin: 16px 0 16px; }
+.team .cta { margin-top: 0; }
+@media (max-width: 820px) { .team { grid-template-columns: 1fr; align-items: start; } }
+
+/* ---------- Footer ---------- */
+.foot { border-top: 1px solid var(--line); padding-block: 40px 48px; --knock: #0B1F24; }
+.foot-in { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 24px 48px; }
+.foot p { font-size: 14px; color: var(--muted); max-width: 60ch; }
+.foot p + p { margin-top: 6px; }
+.foot a { text-underline-offset: 4px; }
+
+/* ---------- Motion ---------- */
+.o-ring { animation: ping 3.6s ease-out infinite; }
+@keyframes ping { 0% { transform: scale(.6); opacity: .7; } 80%, 100% { transform: scale(2.1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .o-ring { opacity: .45; }
+}
+@media (max-width: 480px) { :root { --gut: 16px; } .actions .btn { padding: 0 14px; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#contenido">Saltar al contenido</a>
+
+<header class="top dark">
+  <div class="wrap bar">
+    <a class="wordmark" href="#inicio" aria-label="Órbita, ir al inicio">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="32" rx="29" ry="11.5" transform="rotate(-28 32 32)" fill="none" stroke="currentColor" stroke-width="3.2"/><circle cx="32" cy="32" r="11" fill="currentColor" stroke="var(--knock)" stroke-width="3.4" paint-order="stroke"/><path d="M57.6 18.4 A29 11.5 -28 0 1 6.4 45.6" fill="none" stroke="var(--knock)" stroke-width="8"/><path d="M57.6 18.4 A29 11.5 -28 0 1 6.4 45.6" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><circle cx="44.3" cy="15.5" r="5.2" fill="var(--sat)" stroke="var(--knock)" stroke-width="2.6" paint-order="stroke"/></svg>
+      <span>órbita</span>
+    </a>
+    <nav class="nav" id="nav" aria-label="Secciones">
+      <ul>
+        <li><a href="#problema">Problema</a></li>
+        <li><a href="#como-funciona">Cómo funciona</a></li>
+        <li><a href="#ciclo">Ciclo</a></li>
+        <li><a href="#funciona">Lo que ya funciona</a></li>
+        <li><a href="#equipo">Equipo</a></li>
+        <li class="only-m"><a href="https://github.com/os-devsec/edutech26-t3-oreo">Código en GitHub</a></li>
+      </ul>
+    </nav>
+    <div class="actions">
+      <a class="link" href="https://github.com/os-devsec/edutech26-t3-oreo">Código en GitHub</a>
+      <a class="btn" href="./">Abrir el panel</a>
+    </div>
+    <button class="menu-btn" type="button" aria-controls="nav" aria-expanded="false" aria-label="Abrir el menú de secciones">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M4 8h16M4 16h11"/><circle cx="19" cy="16" r="1.2" fill="currentColor" stroke="none"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="contenido">
+
+<!-- ============ HERO ============ -->
+<section class="hero dark" id="inicio" aria-labelledby="h-hero">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="label">Cobranza y permanencia escolar · Hackathon EduTech 2026</p>
+      <h1 id="h-hero">Ninguna familia sale de órbita.</h1>
+      <p class="sub">Órbita ayuda a los colegios particulares pequeños a decidir <strong>a quién contactar, cómo y cuándo</strong>, y a quién ofrecerle una salida antes de perder al estudiante. Reemplaza el Excel, los chats sueltos y el papel por un radar, un acuerdo claro y una decisión humana.</p>
+      <div class="cta">
+        <a class="btn" href="./">Abrir el panel
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </a>
+        <a class="link" href="https://github.com/os-devsec/edutech26-t3-oreo">Código en GitHub</a>
+      </div>
+      <dl class="stats">
+        <div><dt>Estudiantes</dt><dd>240</dd></div>
+        <div><dt>Familias</dt><dd>204</dd></div>
+        <div><dt>En pensiones pendientes</dt><dd>USD 12.108</dd></div>
+      </dl>
+    </div>
+
+    <div class="hero-art">
+      <svg viewBox="0 0 600 600" role="img" aria-labelledby="art-t art-d" data-c="300,300,-28">
+        <title id="art-t">Campo orbital de un colegio</title>
+        <desc id="art-d">El colegio está en el centro y las familias giran a su alrededor como satélites. Una familia, resaltada, se aleja hacia la órbita exterior y el radar la detecta.</desc>
+        <g transform="rotate(-28 300 300)">
+          <ellipse class="o-line" cx="300" cy="300" rx="110" ry="44" stroke-opacity=".5"/>
+          <ellipse class="o-line" cx="300" cy="300" rx="170" ry="68" stroke-opacity=".38"/>
+          <ellipse class="o-line" cx="300" cy="300" rx="230" ry="92" stroke-opacity=".28"/>
+          <ellipse class="o-line" cx="300" cy="300" rx="290" ry="116" stroke-opacity=".3" stroke-dasharray="2 8" stroke-linecap="round"/>
+        </g>
+        <!-- colegio -->
+        <circle cx="300" cy="300" r="34" fill="#0E7C66" stroke="#0B1F24" stroke-width="6" paint-order="stroke"/>
+        <g fill="none" stroke="#E7EFEB" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M286 312v-14l14-9 14 9v14M283 312h34M296 312v-7h8v7"/>
+        </g>
+        <text class="o-tag o-tag-c" x="300" y="356" text-anchor="middle">COLEGIO</text>
+        <!-- familias -->
+        <g data-orbit="110,44,40,70" transform="translate(387.7 285.5)"><circle class="o-fam" r="5.5"/></g>
+        <g data-orbit="110,44,200,70" transform="translate(201.6 335.2)"><circle class="o-fam" r="5"/><circle class="o-fam2" cx="9" cy="-7" r="2.6"/></g>
+        <g data-orbit="170,68,110,104" transform="translate(278.7 383.7)"><circle class="o-fam" r="6"/></g>
+        <g data-orbit="170,68,300,104" transform="translate(347.5 208.1)"><circle class="o-fam" r="5"/></g>
+        <g data-orbit="170,68,10,104" transform="translate(453.3 231.9)"><circle class="o-fam" r="5.5"/><circle class="o-fam2" cx="10" cy="-6" r="2.6"/></g>
+        <g data-orbit="230,92,160,150" transform="translate(124 429.2)"><circle class="o-fam" r="5.5"/></g>
+        <g data-orbit="230,92,250,150" transform="translate(189.9 260.5)"><circle class="o-fam" r="5"/></g>
+        <g data-orbit="230,92,70,150" transform="translate(410.1 339.5)"><circle class="o-fam" r="6"/><circle class="o-fam2" cx="-10" cy="6" r="2.6"/></g>
+        <g data-orbit="230,92,340,150" transform="translate(476 170.8)"><circle class="o-fam" r="5"/></g>
+        <!-- familia que se aleja -->
+        <g data-orbit="290,116,335,26,12" transform="translate(509 133.4)">
+          <circle class="o-ring" r="12"/>
+          <circle class="o-drift" r="7.5"/>
+          <text class="o-tag" x="-20" y="-16" text-anchor="end">SEÑAL DETECTADA</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PROBLEMA ============ -->
+<section class="sec" id="problema" aria-labelledby="h-problema">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="label">01 · Problema</p>
+      <h2 class="title" id="h-problema">El colegio no tiene un problema de cobranza. Tiene un problema de decisiones.</h2>
+      <p class="highlight">A quién contactar, cómo, cuándo, y a quién darle una salida para no perder al estudiante.</p>
+    </div>
+
+    <div class="figs">
+      <div class="fig">
+        <b>27%</b>
+        <h3>de las familias tiene pensiones pendientes</h3>
+        <p><span class="data">56 de 204</span> familias. En total, <span class="data">USD 12.108</span> por cobrar en un año lectivo de 10 pensiones.</p>
+      </div>
+      <div class="fig">
+        <b>46</b>
+        <h3>estudiantes con 2 o más señales de riesgo</h3>
+        <p>Pensiones pendientes, inasistencias y notas que bajan. <span class="data">23</span> de ellos ya tienen pensiones pendientes.</p>
+      </div>
+      <div class="fig">
+        <b>4×</b>
+        <h3>cuesta perder a un estudiante frente a ayudarlo</h3>
+        <p>Un retiro cuesta cerca de <span class="data">USD 1.850</span> al año. Una beca del 25% cuesta <span class="data">USD 462</span>.</p>
+      </div>
+    </div>
+
+    <div class="contrast">
+      <div>
+        <h3>Hoy</h3>
+        <ul>
+          <li>Excel, WhatsApp y papel: cada cuota se persigue por separado.</li>
+          <li>Se contacta a todas las familias igual, cuando alguien tiene tiempo.</li>
+          <li>El mensaje llega tarde y sin alternativas para la familia.</li>
+          <li>Las becas se deciden sin los números a la vista.</li>
+        </ul>
+      </div>
+      <div class="con">
+        <h3>Con Órbita</h3>
+        <ul>
+          <li>Una sola vista por familia, con todo lo que le pasa a cada estudiante.</li>
+          <li>Cada noche, el Radar ordena los casos por prioridad y explica por qué.</li>
+          <li>Cada mensaje ofrece tres salidas claras y registra lo que se promete.</li>
+          <li>El Fondo compara el ingreso en riesgo con el costo de la beca; una autoridad decide.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="note-fam"><span class="data">36 familias</span><span>tienen dos hijos en el colegio. Por eso Órbita trabaja por familia, no por cuota.</span></p>
+  </div>
+</section>
+
+<!-- ============ CÓMO FUNCIONA ============ -->
+<section class="sec sec--alt" id="como-funciona" aria-labelledby="h-como">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="label">02 · Cómo funciona</p>
+      <h2 class="title" id="h-como">Tres módulos, un solo sistema.</h2>
+      <p class="lead">El colegio está en el centro y las familias giran a su alrededor. Si una se aleja, el Radar la detecta, el Pacto le ofrece cómo volver y el Fondo ayuda a decidir cuándo conviene apoyarla.</p>
+    </div>
+
+    <div class="mods">
+      <article class="mod">
+        <div class="mod-top">
+          <div class="ico">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6.4-6.4"/><circle class="dot" cx="17.2" cy="15.4" r="1.4"/></svg>
+          </div>
+          <span class="cad">Cada noche</span>
+        </div>
+        <span class="n">M1</span>
+        <h3>Radar</h3>
+        <p>Cruza pensiones pendientes, asistencia, notas y hermanos por familia. Calcula un puntaje de 0 a 100 y ordena los casos por prioridad.</p>
+        <ul class="chips">
+          <li>Puntaje 0–100 por familia</li>
+          <li>Factores que lo explican</li>
+          <li>Casos por prioridad</li>
+        </ul>
+      </article>
+
+      <article class="mod">
+        <div class="mod-top">
+          <div class="ico">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h8A2.5 2.5 0 0 1 17 6.5v5a2.5 2.5 0 0 1-2.5 2.5H9l-4 3.5V14a2.5 2.5 0 0 1-1-2z"/><path d="M8 9.2l1.9 1.9L13.2 7.6"/><circle class="dot" cx="19.6" cy="17.6" r="1.4"/></svg>
+          </div>
+          <span class="cad">Cada mañana</span>
+        </div>
+        <span class="n">M2</span>
+        <h3>Pacto</h3>
+        <p>Conversa por WhatsApp con tres salidas claras. Muestra fechas y montos antes de que la familia confirme y registra cada promesa.</p>
+        <ul class="chips">
+          <li>Pagar hoy</li>
+          <li>Aplazamiento de 5 días</li>
+          <li>Acuerdo en 2 cuotas</li>
+        </ul>
+      </article>
+
+      <article class="mod">
+        <div class="mod-top">
+          <div class="ico">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l7 2.6v5.2c0 4.3-2.9 7.6-7 9.2-4.1-1.600-7-4.900-7-9.200V6.100z"/><path d="M9 12.200l2.200 2.200 3.900-4.200"/><circle class="dot" cx="19.800" cy="18.400" r="1.4"/></svg>
+          </div>
+          <span class="cad">Bajo demanda</span>
+        </div>
+        <span class="n">M3</span>
+        <h3>Fondo</h3>
+        <p>Compara el ingreso en riesgo con el costo de una beca y redacta un informe formal en PDF con una recomendación. Una autoridad aprueba.</p>
+        <ul class="chips">
+          <li>Ingreso en riesgo vs. beca</li>
+          <li>Informe PDF formal</li>
+          <li>Aprueba una persona</li>
+        </ul>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CICLO ============ -->
+<section class="sec dark" id="ciclo" aria-labelledby="h-ciclo">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="label">03 · El ciclo Órbita</p>
+      <h2 class="title" id="h-ciclo">Una vuelta, un mes, cinco contactos.</h2>
+      <p class="lead">Cada mes sigue el mismo recorrido. La familia siempre sabe qué viene después y nadie recibe un mensaje de más.</p>
+    </div>
+
+    <svg class="cycle-art" viewBox="0 0 1000 200" aria-hidden="true" data-c="500,160,0">
+      <path class="c-orbit" d="M20 160 A480 120 0 0 1 980 160"/>
+      <path class="c-orbit c-orbit-low" d="M20 160 A480 120 0 0 0 60 200M980 160 A480 120 0 0 1 940 200"/>
+      <line class="c-stem" x1="100" y1="116" x2="100" y2="200"/>
+      <line class="c-stem" x1="300" y1="73" x2="300" y2="200"/>
+      <line class="c-stem" x1="500" y1="62" x2="500" y2="200"/>
+      <line class="c-stem" x1="700" y1="73" x2="700" y2="200"/>
+      <line class="c-stem" x1="900" y1="116" x2="900" y2="200"/>
+      <g data-orbit="480,120,205,80" transform="translate(65 109.3)"><circle class="c-sat" r="6"/></g>
+      <circle class="c-node" cx="100" cy="93.6" r="22"/><text class="c-num" x="100" y="99">05</text>
+      <circle class="c-node" cx="300" cy="50.9" r="22"/><text class="c-num" x="300" y="56.300">10</text>
+      <circle class="c-node" cx="500" cy="40" r="22"/><text class="c-num" x="500" y="45.400">15</text>
+      <circle class="c-node" cx="700" cy="50.9" r="22"/><text class="c-num" x="700" y="56.300">20</text>
+      <circle class="c-node" cx="900" cy="93.6" r="22"/><text class="c-num" x="900" y="99">25</text>
+    </svg>
+
+    <ol class="steps">
+      <li class="step">
+        <span class="label"><i aria-hidden="true">05</i> Día 5</span>
+        <h3>Recordatorio amable</h3>
+        <p>Un aviso cercano: la pensión vence el 10.</p>
+      </li>
+      <li class="step">
+        <span class="label"><i aria-hidden="true">10</i> Día 10</span>
+        <h3>Vencimiento y salidas</h3>
+        <p>Pagar hoy, aplazar 5 días o un acuerdo en 2 cuotas.</p>
+      </li>
+      <li class="step">
+        <span class="label"><i aria-hidden="true">15</i> Día 15</span>
+        <h3>Vence lo acordado</h3>
+        <p>Mientras haya una promesa vigente, los recordatorios se pausan.</p>
+      </li>
+      <li class="step">
+        <span class="label"><i aria-hidden="true">20</i> Día 20</span>
+        <h3>Segunda cuota</h3>
+        <p>Se cumple la segunda cuota del acuerdo de pago.</p>
+      </li>
+      <li class="step">
+        <span class="label"><i aria-hidden="true">25</i> Día 25</span>
+        <h3>Una persona ayuda</h3>
+        <p>Secretaría toma el caso y busca una solución con la familia.</p>
+      </li>
+    </ol>
+
+    <p class="cycle-foot">
+      <span><span class="data">08:00</span> · corrida diaria de cobranza</span>
+      <span><span class="data">17:00</span> · recordatorio de las promesas que vencen hoy</span>
+      <span><span class="data">2</span> promesas incumplidas · el caso pasa a una persona</span>
+    </p>
+  </div>
+</section>
+
+<!-- ============ RADAR ============ -->
+<section class="sec" id="radar" aria-labelledby="h-radar">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="label">04 · Radar</p>
+      <h2 class="title" id="h-radar">Un puntaje que se puede explicar.</h2>
+      <p class="lead">Cada familia recibe un puntaje de 0 a 100 con los factores que lo componen. Quien revisa el caso ve el número y también el porqué.</p>
+    </div>
+
+    <div class="radar-grid">
+      <div class="panel">
+        <span class="label">Escala y zonas</span>
+        <div class="scale" role="img" aria-label="Escala de 0 a 100. Estable: menos de 40. Atención: de 40 a 69. Alerta: 70 o más. El caso de ejemplo marca 78.">
+          <div class="marker"><b>78</b></div>
+          <div class="scale-bar"><span></span><span></span><span></span></div>
+          <div class="ticks" aria-hidden="true">
+            <span style="left:0">0</span><span style="left:40%">40</span><span style="left:70%">70</span><span style="left:100%">100</span>
+          </div>
+        </div>
+        <ul class="zones">
+          <li class="z-e"><strong><i></i>Estable</strong><span class="data">&lt; 40</span></li>
+          <li class="z-a"><strong><i></i>Atención</strong><span class="data">40–69</span></li>
+          <li class="z-x"><strong><i></i>Alerta</strong><span class="data">70+</span></li>
+        </ul>
+
+        <div class="weights">
+          <span class="label">Peso de cada factor</span>
+          <div class="w"><span>Mora</span><div class="track"><span style="width:100%"></span></div><span class="data">40</span></div>
+          <div class="w"><span>Asistencia</span><div class="track"><span style="width:62.5%"></span></div><span class="data">25</span></div>
+          <div class="w"><span>Días de mora</span><div class="track"><span style="width:50%"></span></div><span class="data">20</span></div>
+          <div class="w"><span>Notas</span><div class="track"><span style="width:37.5%"></span></div><span class="data">15</span></div>
+        </div>
+      </div>
+
+      <div class="panel case">
+        <span class="label">Caso de ejemplo · ilustrativo</span>
+        <div class="case-head">
+          <svg class="scope" viewBox="0 0 96 96" aria-hidden="true">
+            <circle class="ring" cx="48" cy="48" r="46"/>
+            <circle class="ring" cx="48" cy="48" r="31"/>
+            <circle class="ring" cx="48" cy="48" r="16"/>
+            <g class="sweep"><path d="M48 48L48 2A46 46 0 0 1 80.5 15.5z"/><line x1="48" y1="48" x2="80.5" y2="15.5"/></g>
+            <circle cx="40" cy="42" r="2.6" fill="#4FD1C5"/>
+            <circle cx="62" cy="64" r="2.6" fill="#F2B33D"/>
+            <circle cx="72" cy="26" r="3.4" fill="#E8604C"/>
+          </svg>
+          <div>
+            <div class="case-score">78</div>
+            <div class="case-zone"><i></i>Alerta</div>
+          </div>
+        </div>
+        <dl>
+          <div><dt>Mora</dt><dd>40 / 40</dd></div>
+          <div><dt>Asistencia</dt><dd>15 / 25</dd></div>
+          <div><dt>Días de mora</dt><dd>14 / 20</dd></div>
+          <div><dt>Notas</dt><dd>9 / 15</dd></div>
+          <div><dt>Hermanos en el colegio</dt><dd>2</dd></div>
+        </dl>
+        <p class="sql"><strong>El puntaje sale de una regla SQL versionada, no de la IA.</strong> La misma familia con los mismos datos obtiene siempre el mismo resultado, y cualquiera puede leer la regla.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CONVERSACIÓN ============ -->
+<section class="sec sec--alt" id="conversacion" aria-labelledby="h-conv">
+  <div class="wrap talk">
+    <div>
+      <div class="sec-head">
+        <p class="label">05 · Una conversación de ejemplo</p>
+        <h2 class="title" id="h-conv">Ningún mensaje termina en amenaza. Todos terminan en opciones.</h2>
+        <p class="lead">El Pacto conversa por WhatsApp con cada representante. Entiende texto, botones y notas de voz, y responde solo con los datos de esa familia.</p>
+      </div>
+      <ul class="points">
+        <li><span class="data">01</span><span>Muestra fechas y montos exactos antes de que la familia confirme.</span></li>
+        <li><span class="data">02</span><span>Registra cada promesa en la bitácora del panel.</span></li>
+        <li><span class="data">03</span><span>Pausa los recordatorios mientras haya una promesa vigente.</span></li>
+        <li><span class="data">04</span><span>Después de dos promesas incumplidas, pasa el caso a una persona.</span></li>
+      </ul>
+    </div>
+
+    <figure class="phone">
+      <div class="phone-top">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="32" rx="29" ry="11.5" transform="rotate(-28 32 32)" fill="none" stroke="currentColor" stroke-width="3.2"/><circle cx="32" cy="32" r="11" fill="currentColor" stroke="var(--knock)" stroke-width="3.4" paint-order="stroke"/><path d="M57.6 18.4 A29 11.5 -28 0 1 6.4 45.6" fill="none" stroke="var(--knock)" stroke-width="8"/><path d="M57.6 18.4 A29 11.5 -28 0 1 6.4 45.6" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><circle cx="44.3" cy="15.5" r="5.2" fill="var(--sat)" stroke="var(--knock)" stroke-width="2.6" paint-order="stroke"/></svg>
+        <div><b>Secretaría del colegio</b><small>Asistente Órbita</small></div>
+      </div>
+      <div class="chat">
+        <span class="day">10 de noviembre</span>
+
+        <div class="msg">
+          <span class="vh">Colegio:</span>
+          Hola, Carmen. Te escribimos del colegio. La pensión de noviembre de Mateo, de USD 185,00, vence hoy. ¿Cómo prefieres resolverla?
+          <time>08:00</time>
+        </div>
+        <div class="opts" aria-label="Opciones ofrecidas">
+          <span>Pagar hoy</span><span>Aplazar 5 días</span><span>Acuerdo en 2 cuotas</span><span>Recuérdamelo otro día</span>
+        </div>
+
+        <div class="msg me"><span class="vh">Carmen:</span> Acuerdo en 2 cuotas<time>08:12</time></div>
+
+        <div class="msg">
+          <span class="vh">Colegio:</span>
+          Claro, Carmen. Así quedaría tu acuerdo de pago:
+          <dl class="plan">
+            <div><dt>Cuota 1 · 15 nov</dt><dd>USD 92,50</dd></div>
+            <div><dt>Cuota 2 · 20 nov</dt><dd>USD 92,50</dd></div>
+            <div><dt>Total</dt><dd>USD 185,00</dd></div>
+          </dl>
+          ¿Lo confirmas?
+          <time>08:12</time>
+        </div>
+        <div class="opts" aria-label="Opciones ofrecidas">
+          <span>Confirmar</span><span>Ver otras opciones</span>
+        </div>
+
+        <div class="msg me"><span class="vh">Carmen:</span> Confirmar<time>08:13</time></div>
+
+        <div class="msg">
+          <span class="vh">Colegio:</span>
+          Listo. Tu acuerdo quedó registrado. Mientras esté vigente no recibirás más recordatorios; solo te avisaremos el día de cada cuota. Gracias por contarnos, Carmen.
+          <time>08:13</time>
+        </div>
+      </div>
+      <figcaption>Conversación ilustrativa. Nombres y montos ficticios.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ============ LO QUE YA FUNCIONA ============ -->
+<section class="sec" id="funciona" aria-labelledby="h-func">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="label">06 · Lo que ya funciona</p>
+      <h2 class="title" id="h-func">Construido y funcionando en la demo.</h2>
+      <p class="lead">Nada de esta lista es una promesa. Es lo que puedes abrir y probar hoy.</p>
+    </div>
+
+    <ul class="done">
+      <li>
+        <div class="chk"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.7 2.7L16 9.4"/></svg>WhatsApp</div>
+        <h3>Asistente para familias</h3>
+        <p>Responde sobre pensiones, notas, asistencia, horario y docentes usando solo los datos de esa familia. Entiende texto, botones y notas de voz, y ofrece las tres salidas más «recuérdamelo otro día».</p>
+      </li>
+      <li>
+        <div class="chk"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.7 2.7L16 9.4"/></svg>Registro</div>
+        <h3>Contactos nuevos</h3>
+        <p>Un número desconocido recibe una bienvenida, entrega sus datos conversando y queda en cola para que secretaría lo revise.</p>
+      </li>
+      <li>
+        <div class="chk"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.7 2.7L16 9.4"/></svg>Agenda</div>
+        <h3>Cobranza programada</h3>
+        <p>Una corrida diaria a las 08:00 y un recordatorio a las 17:00 para las promesas que vencen ese día.</p>
+      </li>
+      <li>
+        <div class="chk"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.7 2.7L16 9.4"/></svg>PDF</div>
+        <h3>Informes formales</h3>
+        <p>Un informe institucional de cobranza y uno individual por familia: año lectivo, detalle de pensiones pendientes, saldo, acuerdos de pago, observaciones y una recomendación redactada con IA.</p>
+      </li>
+      <li>
+        <div class="chk"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.7 2.7L16 9.4"/></svg>Web</div>
+        <h3>Panel administrativo</h3>
+        <p>Bitácora de promesas, radar de permanencia, botones de informes y cola de revisión de registros nuevos, todo en un solo lugar.</p>
+      </li>
+      <li>
+        <div class="chk"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.7 2.7L16 9.4"/></svg>Chat</div>
+        <h3>Asistente de datos</h3>
+        <p>Un chat dentro del panel que consulta la base de datos y puede registrar un acuerdo o un pago, siempre después de una confirmación explícita.</p>
+      </li>
+    </ul>
+
+    <p class="audit">
+      <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.500h7l4 4V19a1.500 1.500 0 0 1-1.500 1.500h-9.500A1.500 1.500 0 0 1 5.500 19V5A1.500 1.500 0 0 1 7 3.500z"/><path d="M9 12h6M9 15.500h4"/><circle class="dot" cx="15.500" cy="7.500" r="1.300"/></svg></span>
+      <span><strong>Cada acción automática deja una fila de auditoría.</strong> Qué se hizo, con qué regla, quién lo hizo y cuándo.</span>
+    </p>
+  </div>
+</section>
+
+<!-- ============ REGLAS ============ -->
+<section class="sec dark rules-sec" id="reglas" aria-labelledby="h-reglas">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="label">07 · Principios</p>
+      <h2 class="title" id="h-reglas">Reglas que no se <em>negocian</em>.</h2>
+    </div>
+    <ol class="rules">
+      <li>
+        <span class="data">01</span>
+        <div><h3>La IA propone; una persona decide.</h3><p>Ninguna beca ni condonación se aprueba sola.</p></div>
+      </li>
+      <li>
+        <span class="data">02</span>
+        <div><h3>Siempre hay una salida.</h3><p>Ningún mensaje termina en amenaza; todos terminan en opciones.</p></div>
+      </li>
+      <li>
+        <span class="data">03</span>
+        <div><h3>Auditable por diseño.</h3><p>Regla, umbral, actor y fecha en cada acción.</p></div>
+      </li>
+      <li>
+        <span class="data">04</span>
+        <div><h3>Datos sintéticos en la demo.</h3><p>Nunca datos reales de menores.</p></div>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============ STACK + EQUIPO ============ -->
+<section class="sec sec--alt" id="stack" aria-labelledby="h-stack">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="label">08 · Cómo está hecho</p>
+      <h2 class="title" id="h-stack">Piezas conocidas, bien conectadas.</h2>
+    </div>
+    <ul class="stack">
+      <li><b>n8n</b><span>Orquestación</span></li>
+      <li><b>Supabase / PostgreSQL</b><span>Datos y reglas</span></li>
+      <li><b>FastAPI</b><span>API</span></li>
+      <li><b>React + Vite</b><span>Panel</span></li>
+      <li><b>Claude</b><span>Asistentes</span></li>
+      <li><b>Railway y AWS</b><span>Despliegue</span></li>
+      <li><b>Gotenberg</b><span>PDF</span></li>
+    </ul>
+
+    <div class="team" id="equipo">
+      <div>
+        <p class="label">09 · Equipo</p>
+        <h2 class="title">Equipo 3 · Oreo</h2>
+        <p class="lead">Órbita nació en el Hackathon EduTech 2026, pensando en los colegios particulares pequeños de la Sierra ecuatoriana. Abre el panel y recorre el sistema completo con datos de demostración.</p>
+      </div>
+      <div class="cta">
+        <a class="btn" href="./">Abrir el panel
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </a>
+        <a class="link" href="https://github.com/os-devsec/edutech26-t3-oreo">Código en GitHub</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot dark">
+  <div class="wrap foot-in">
+    <a class="wordmark" href="#inicio" aria-label="Órbita, volver al inicio">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="32" rx="29" ry="11.5" transform="rotate(-28 32 32)" fill="none" stroke="currentColor" stroke-width="3.2"/><circle cx="32" cy="32" r="11" fill="currentColor" stroke="var(--knock)" stroke-width="3.4" paint-order="stroke"/><path d="M57.6 18.4 A29 11.5 -28 0 1 6.4 45.6" fill="none" stroke="var(--knock)" stroke-width="8"/><path d="M57.6 18.4 A29 11.5 -28 0 1 6.4 45.6" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><circle cx="44.3" cy="15.5" r="5.2" fill="var(--sat)" stroke="var(--knock)" stroke-width="2.6" paint-order="stroke"/></svg>
+      <span>órbita</span>
+    </a>
+    <div>
+      <p>Prototipo de hackathon. Todos los datos de la demo son sintéticos.</p>
+      <p>Las cifras de esta página provienen de un conjunto de datos 100% sintético entregado por la organización del Hackathon EduTech 2026.</p>
+      <p>Código abierto bajo licencia MIT · <a href="https://github.com/os-devsec/edutech26-t3-oreo">github.com/os-devsec/edutech26-t3-oreo</a></p>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  /* Menú móvil */
+  var btn = document.querySelector('.menu-btn');
+  var nav = document.getElementById('nav');
+  function setMenu(open) {
+    nav.classList.toggle('open', open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.setAttribute('aria-label', open ? 'Cerrar el menú de secciones' : 'Abrir el menú de secciones');
+  }
+  if (btn && nav) {
+    btn.addEventListener('click', function () { setMenu(!nav.classList.contains('open')); });
+    nav.addEventListener('click', function (e) { if (e.target.closest('a')) setMenu(false); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && nav.classList.contains('open')) { setMenu(false); btn.focus(); }
+    });
+  }
+
+  /* Órbitas: cada [data-orbit] = "rx,ry,fase°,periodo s[,vaivén°]" dentro de un svg[data-c="cx,cy,rot°"] */
+  var sats = Array.prototype.map.call(document.querySelectorAll('[data-orbit]'), function (el) {
+    var o = el.getAttribute('data-orbit').split(',').map(Number);
+    var c = el.closest('svg').getAttribute('data-c').split(',').map(Number);
+    var r = c[2] * Math.PI / 180;
+    return { el: el, a: o[0], b: o[1], t: o[2], p: o[3], sway: o[4] || 0, cx: c[0], cy: c[1], cos: Math.cos(r), sin: Math.sin(r) };
+  });
+  var mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  var start = null, raf = null;
+
+  function frame(now) {
+    if (start === null) start = now;
+    var s = (now - start) / 1000;
+    for (var i = 0; i < sats.length; i++) {
+      var k = sats[i];
+      var deg = k.sway ? k.t + k.sway * Math.sin(s / k.p * 2 * Math.PI) : k.t + 360 * s / k.p;
+      var t = deg * Math.PI / 180;
+      var x = k.a * Math.cos(t), y = k.b * Math.sin(t);
+      k.el.setAttribute('transform', 'translate(' + (k.cx + x * k.cos - y * k.sin).toFixed(1) + ' ' + (k.cy + x * k.sin + y * k.cos).toFixed(1) + ')');
+    }
+    raf = window.requestAnimationFrame(frame);
+  }
+  function sync() {
+    if (raf) { window.cancelAnimationFrame(raf); raf = null; }
+    if (!mq.matches && sats.length && window.requestAnimationFrame) raf = window.requestAnimationFrame(frame);
+  }
+  if (mq.addEventListener) mq.addEventListener('change', sync);
+  sync();
+})();
+</script>
+</body>
+</html>

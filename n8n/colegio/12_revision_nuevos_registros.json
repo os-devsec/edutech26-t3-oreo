@@ -1,0 +1,91 @@
+{
+  "name": "Órbita · 12 Radar · Revisión de nuevos registros",
+  "nodes": [
+    {
+      "id": "3c79e9af-d82e-42b1-88d5-9a81304dc5ef",
+      "name": "Solicitud del panel",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "registros",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "webhookId": "50f424c3-50c3-4448-97a2-7aa38e1ae681"
+    },
+    {
+      "id": "47146c69-8db5-489a-8175-c3dfa971ab73",
+      "name": "Revisar registros",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT CASE WHEN encode(sha256(convert_to($3, 'UTF8')), 'hex') IN ('9f8dda325969f586eb4ea0abd60ffafeff458fc4b5942b5fe6ba85cd3778c0a0', 'a4927c020d09404ad5e933c43dae205c88f2a3f8a74b3d88f807e9851fb5b9b3') THEN admin_registros($1, NULLIF($2, '')) ELSE jsonb_build_object('ok', false, 'status', 401, 'mensaje', 'No autorizado') END AS r;",
+        "options": {
+          "queryReplacement": "={{ [ String($json.body?.accion ?? 'listar'), String($json.body?.telefono ?? ''), String($json.headers['x-n8n-token'] ?? $json.headers['x-webhook-secret'] ?? '') ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "ASh22nsxEYg1vdZY",
+          "name": "Supabase n8n_app"
+        }
+      }
+    },
+    {
+      "id": "cdff673a-a36e-4759-bed5-2bdef7bb9602",
+      "name": "Responder al panel",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.r }}",
+        "options": {
+          "responseCode": "={{ $json.r.status ?? 200 }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Solicitud del panel": {
+      "main": [
+        [
+          {
+            "node": "Revisar registros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Revisar registros": {
+      "main": [
+        [
+          {
+            "node": "Responder al panel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
