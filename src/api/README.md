@@ -1,35 +1,35 @@
-# `src/api` · API de Colegio 360 (FastAPI)
+# `src/api` · Módulos de la API (FastAPI)
 
-API modular. Hoy incluye el módulo **pasarela** (cobro automático de pensiones); los
-siguientes módulos (matrículas, contratos, chat...) se suman con la misma estructura.
-
-## Estructura
+Aquí vive **solo** el código propio de cada servicio. Todo lo compartido está fuera:
 
 ```text
-src/api/
-├── app/
-│   ├── main.py                 # crea la app y registra los routers de cada módulo
-│   ├── core/                   # compartido por todos los módulos
-│   │   ├── config.py           # Settings (variables de entorno / .env)
-│   │   ├── db.py               # pool PostgreSQL + dependencia get_db (1 transacción por request)
-│   │   ├── errors.py           # AppError, NotFound, Conflict... y sus manejadores
-│   │   └── security.py         # Bearer interno y firma de webhooks
-│   └── modules/
-│       ├── __init__.py         # MODULES = [pasarela, ...]
-│       └── pasarela/
-│           ├── routers/        # subscriptions.py, payments.py, webhooks.py (solo HTTP)
-│           ├── schemas.py      # Pydantic de entrada/salida
-│           ├── services/       # casos de uso y reglas de negocio
-│           ├── repositories/   # SQL por tabla (matrícula/pensión, metodo_pago, cobro_automatico, pago)
-│           └── gateway.py      # contrato de la pasarela + MockGateway
-├── db/01_esquema.sql           # esquema PostgreSQL (tablas, trigger, cobros_pendientes)
-├── tests/                      # pruebas de integración contra PostgreSQL
-├── docker-compose.yml          # PostgreSQL local con el esquema cargado
+src/
+├── main.py              # app FastAPI única: monta los routers de todos los módulos
+├── shared/              # disponible para todas las APIs
+│   ├── config.py        # Settings (lee el .env de la raíz)
+│   ├── db.py            # pool PostgreSQL + get_db (1 transacción por request)
+│   ├── errors.py        # AppError, NotFound, Conflict... y sus manejadores
+│   └── security.py      # Bearer interno y firma de webhooks
+├── integrations/
+│   └── pagos/gateway.py # contrato de la pasarela + MockGateway
+├── api/
+│   ├── __init__.py      # MODULES = [pasarela, ...]
+│   └── pasarela/        # solo el servicio de pagos
+│       ├── routers/     # subscriptions.py, payments.py, webhooks.py (solo HTTP)
+│       ├── schemas.py   # Pydantic de entrada/salida
+│       ├── services/    # casos de uso y reglas de negocio
+│       └── repositories/# SQL por tabla
+├── web/                 # frontend (aparte)
+├── db/01_esquema.sql    # esquema PostgreSQL
+├── tests/               # pruebas de integración
+├── docker-compose.yml   # PostgreSQL local con el esquema cargado
 └── requirements.txt
 ```
 
-**Nuevo módulo:** crea `app/modules/<nombre>/` con `routers/`, `schemas.py`, `services/` y
-`repositories/`; expón `routers = [...]` en su `__init__.py` y agrégalo a `MODULES`.
+**Nuevo módulo:** crea `api/<nombre>/` con `routers/`, `schemas.py`, `services/` y
+`repositories/`, expón `routers = [...]` en su `__init__.py` y agrégalo a `MODULES` en
+`api/__init__.py`. Usa `shared.db.get_db`, `shared.errors` y `shared.security`; no copies
+esa lógica dentro del módulo.
 
 Regla de capas: `routers` → `services` → `repositories`. Los routers no tienen SQL y los
 repositorios no tienen reglas de negocio.
@@ -37,11 +37,11 @@ repositorios no tienen reglas de negocio.
 ## Cómo correrla
 
 ```bash
-cd src/api
-docker compose up -d db
-python -m venv .venv && .venv/Scripts/activate   # Windows (en Linux/Mac: source .venv/bin/activate)
+cd src
+docker compose up -d db          # opcional: PostgreSQL local; o usa DATABASE_URL del .env
+python -m venv .venv && .venv/Scripts/activate   # Windows (Linux/Mac: source .venv/bin/activate)
 pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
+uvicorn main:app --reload --port 8000
 ```
 
 Documentación interactiva: http://localhost:8000/docs
@@ -93,7 +93,8 @@ También se puede forzar con `"resultado_forzado": "exitoso" | "fallido"`.
 
 ```bash
 docker run -d --name colegio-pg-test -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=colegio_test -p 5433:5432 postgres:16-alpine
-TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5433/colegio_test pytest
+cd src
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5433/colegio_test python -m pytest
 ```
 
-Cada prueba recrea el esquema desde `db/01_esquema.sql`, así que usa una base desechable.
+Cada prueba **borra y recrea** el esquema desde `db/01_esquema.sql`: usa siempre una base desechable, nunca la de Supabase.

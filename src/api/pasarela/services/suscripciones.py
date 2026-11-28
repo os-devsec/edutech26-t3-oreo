@@ -4,13 +4,13 @@ from datetime import date
 
 from psycopg2.extensions import connection
 
-from app.core.errors import ConflictError, NotFoundError, UnprocessableError
-from app.modules.pasarela.gateway import PaymentGateway
-from app.modules.pasarela.repositories import matriculas as matriculas_repo
-from app.modules.pasarela.repositories import metodos_pago as metodos_repo
-from app.modules.pasarela.repositories import suscripciones as suscripciones_repo
-from app.modules.pasarela.schemas import MetodoPagoOut, SubscriptionCreate, SubscriptionOut
-from app.modules.pasarela.services.fechas import proximo_dia_cobro
+from shared.errors import ConflictError, NotFoundError, UnprocessableError
+from integrations.pagos.gateway import PaymentGateway
+from api.pasarela.repositories import matriculas as matriculas_repo
+from api.pasarela.repositories import metodos_pago as metodos_repo
+from api.pasarela.repositories import suscripciones as suscripciones_repo
+from api.pasarela.schemas import MetodoPagoOut, SubscriptionCreate, SubscriptionOut
+from api.pasarela.services.fechas import proximo_dia_cobro
 
 _CONTRATOS_CERRADOS = {"finalizado", "rescindido"}
 
@@ -48,7 +48,7 @@ def crear(conn: connection, gateway: PaymentGateway, data: SubscriptionCreate) -
 
     representante = matricula["representante_codigo"]
     if data.tarjeta is not None:
-        tokenizada = gateway.tokenize(data.tarjeta)
+        tokenizada = gateway.tokenize(data.tarjeta.numero.get_secret_value())
         metodo = metodos_repo.create(
             conn,
             representante_codigo=representante,

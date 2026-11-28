@@ -11,7 +11,7 @@ from psycopg2.extensions import connection as PgConnection
 from psycopg2.extras import RealDictCursor
 from psycopg2.pool import ThreadedConnectionPool
 
-from app.core.config import get_settings
+from shared.config import get_settings
 
 _pool: ThreadedConnectionPool | None = None
 

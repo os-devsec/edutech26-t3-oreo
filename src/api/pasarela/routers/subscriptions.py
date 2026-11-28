@@ -3,11 +3,11 @@ from datetime import date
 from fastapi import APIRouter, Depends, Query, Response, status
 from psycopg2.extensions import connection
 
-from app.core.db import get_db
-from app.core.security import require_internal_token
-from app.modules.pasarela.gateway import PaymentGateway, get_gateway
-from app.modules.pasarela.schemas import CobroPendienteOut, SubscriptionCreate, SubscriptionOut
-from app.modules.pasarela.services import suscripciones as service
+from shared.db import get_db
+from shared.security import require_internal_token
+from integrations.pagos.gateway import PaymentGateway, get_gateway
+from api.pasarela.schemas import CobroPendienteOut, SubscriptionCreate, SubscriptionOut
+from api.pasarela.services import suscripciones as service
 
 router = APIRouter(
     prefix="/subscriptions",

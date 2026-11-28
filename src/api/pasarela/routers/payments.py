@@ -1,11 +1,11 @@
 from fastapi import APIRouter, Depends, Header, Query, Response, status
 from psycopg2.extensions import connection
 
-from app.core.db import get_db
-from app.core.security import require_internal_token
-from app.modules.pasarela.gateway import PaymentGateway, get_gateway
-from app.modules.pasarela.schemas import EstadoPago, PaymentHistoryOut, PaymentOut, PaymentSimulate
-from app.modules.pasarela.services import pagos as service
+from shared.db import get_db
+from shared.security import require_internal_token
+from integrations.pagos.gateway import PaymentGateway, get_gateway
+from api.pasarela.schemas import EstadoPago, PaymentHistoryOut, PaymentOut, PaymentSimulate
+from api.pasarela.services import pagos as service
 
 router = APIRouter(
     prefix="/payments",

@@ -6,8 +6,8 @@ import logging
 
 from fastapi import Depends, Header, Request
 
-from app.core.config import Settings, get_settings
-from app.core.errors import UnauthorizedError
+from shared.config import Settings, get_settings
+from shared.errors import UnauthorizedError
 
 logger = logging.getLogger(__name__)
 

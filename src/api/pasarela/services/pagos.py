@@ -5,13 +5,13 @@ from decimal import Decimal
 
 from psycopg2.extensions import connection
 
-from app.core.errors import ConflictError, NotFoundError, UnprocessableError
-from app.modules.pasarela.gateway import ChargeRequest, PaymentGateway
-from app.modules.pasarela.repositories import matriculas as matriculas_repo
-from app.modules.pasarela.repositories import metodos_pago as metodos_repo
-from app.modules.pasarela.repositories import pagos as pagos_repo
-from app.modules.pasarela.repositories import suscripciones as suscripciones_repo
-from app.modules.pasarela.schemas import (
+from shared.errors import ConflictError, NotFoundError, UnprocessableError
+from integrations.pagos.gateway import ChargeRequest, PaymentGateway
+from api.pasarela.repositories import matriculas as matriculas_repo
+from api.pasarela.repositories import metodos_pago as metodos_repo
+from api.pasarela.repositories import pagos as pagos_repo
+from api.pasarela.repositories import suscripciones as suscripciones_repo
+from api.pasarela.schemas import (
     PaymentHistoryItem,
     PaymentHistoryOut,
     PaymentOut,
@@ -19,8 +19,8 @@ from app.modules.pasarela.schemas import (
     PaymentWebhookIn,
     WebhookAck,
 )
-from app.modules.pasarela.services.fechas import cobro_del_mes_siguiente
-from app.modules.pasarela.services.suscripciones import tarjeta_vigente
+from api.pasarela.services.fechas import cobro_del_mes_siguiente
+from api.pasarela.services.suscripciones import tarjeta_vigente
 
 # Transiciones que acepta el webhook: estado_actual -> estados_nuevos
 _TRANSICIONES = {

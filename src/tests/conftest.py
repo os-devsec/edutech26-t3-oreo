@@ -1,8 +1,8 @@
 """Pruebas de integración contra un PostgreSQL real.
 
 Requiere TEST_DATABASE_URL apuntando a una base vacía, por ejemplo:
-    docker compose up -d db
-    TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5433/colegio_test pytest
+    cd src
+    TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5433/colegio_test python -m pytest
 Cada prueba recrea el esquema `public` desde db/01_esquema.sql.
 """
 
@@ -24,8 +24,8 @@ os.environ["PAYMENT_WEBHOOK_SECRET"] = "secreto-de-prueba"
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app.core import db as core_db  # noqa: E402
-from app.main import app  # noqa: E402
+from shared import db as core_db  # noqa: E402
+from main import app  # noqa: E402
 
 SCHEMA = (Path(__file__).resolve().parents[1] / "db" / "01_esquema.sql").read_text(encoding="utf-8")
 MES_ACTUAL = date.today().strftime("%Y-%m")

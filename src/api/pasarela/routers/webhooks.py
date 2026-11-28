@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends
 from psycopg2.extensions import connection
 
-from app.core.db import get_db
-from app.core.security import verify_webhook_signature
-from app.modules.pasarela.schemas import PaymentWebhookIn, WebhookAck
-from app.modules.pasarela.services import pagos as service
+from shared.db import get_db
+from shared.security import verify_webhook_signature
+from api.pasarela.schemas import PaymentWebhookIn, WebhookAck
+from api.pasarela.services import pagos as service
 
 router = APIRouter(prefix="/webhooks", tags=["webhooks"])
 

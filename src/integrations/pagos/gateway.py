@@ -16,8 +16,7 @@ from decimal import Decimal
 from functools import lru_cache
 from typing import Protocol
 
-from app.core.config import get_settings
-from app.modules.pasarela.schemas import TarjetaIn
+from shared.config import get_settings
 
 
 @dataclass(frozen=True)
@@ -44,7 +43,7 @@ class ChargeResult:
 
 
 class PaymentGateway(Protocol):
-    def tokenize(self, tarjeta: TarjetaIn) -> TokenizedCard: ...
+    def tokenize(self, numero: str) -> TokenizedCard: ...
 
     def charge(self, request: ChargeRequest) -> ChargeResult: ...
 
@@ -70,8 +69,7 @@ class MockGateway:
         "0119": "error_procesador",
     }
 
-    def tokenize(self, tarjeta: TarjetaIn) -> TokenizedCard:
-        numero = tarjeta.numero.get_secret_value()
+    def tokenize(self, numero: str) -> TokenizedCard:
         # El CVV solo se habría enviado al proveedor real; aquí se descarta.
         return TokenizedCard(
             token=f"tok_sim_{secrets.token_hex(16)}",

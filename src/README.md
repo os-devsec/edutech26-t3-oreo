@@ -8,11 +8,12 @@
 
 ```text
 src/
-├── web/            # Portal de matrícula + dashboard administrativo
-├── api/            # API FastAPI modular (ver api/README.md); módulo pasarela listo
+├── main.py         # App FastAPI única: monta las APIs de todos los módulos
+├── web/            # Portal de matrícula + dashboard administrativo (frontend)
+├── api/            # Un paquete por servicio, solo su código (ver api/README.md)
 ├── ai/             # Validación de contratos + chatbot + prompts versionados
-├── integrations/   # Pagos, WhatsApp, correo, storage, base de datos
-└── shared/         # Tipos, esquemas de validación, constantes y utilidades
+├── integrations/   # Pagos, WhatsApp, correo, storage
+└── shared/         # Compartido por todas las APIs: config, BD, errores, seguridad
 ```
 
 | Carpeta | Responsabilidad | No debe contener |

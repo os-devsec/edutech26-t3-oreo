@@ -1,14 +1,17 @@
-"""Punto de entrada de la API: `uvicorn app.main:app --reload` (desde src/api)."""
+"""Punto de entrada único: monta las APIs de todos los módulos.
+
+Correr desde src/:  uvicorn main:app --reload
+"""
 
 import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.core.config import get_settings
-from app.core.db import close_pool, init_pool
-from app.core.errors import register_error_handlers
-from app.modules import MODULES
+from shared.config import get_settings
+from shared.db import close_pool, init_pool
+from shared.errors import register_error_handlers
+from api import MODULES
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 

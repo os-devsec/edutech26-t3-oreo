@@ -1,6 +1,7 @@
 """Configuración central de la API, leída desde variables de entorno / .env."""
 
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -8,8 +9,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        # El .env vive en la raíz del repo; también se acepta uno local en src/api.
-        env_file=("../../.env", ".env"),
+        # El .env vive en la raíz del repo, sin importar desde dónde se ejecute.
+        env_file=Path(__file__).resolve().parents[2] / ".env",
         env_file_encoding="utf-8",
         extra="ignore",
     )
