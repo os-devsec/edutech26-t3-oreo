@@ -1,17 +1,22 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  /* Órbita · manual de marca v1.0 */
+  --font-display: "Sora", "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
-  --color-paper: #f6f8f3;
-  --color-ink: #102a2e;
-  --color-ink-soft: #4a6266;
-  --color-line: #d9e0d8;
-  --color-brand: #0e7c66;
-  --color-brand-strong: #0a5f4f;
-  --color-lime: #c7f464;
-  --color-teal: #4fd1c5;
+  --color-paper: #f5f8f6; /* fondo claro */
+  --color-ink: #0b1f24; /* Espacio */
+  --color-ink-soft: #4b605c;
+  --color-line: #d7e1dc;
+  --color-brand: #0e7c66; /* Órbita */
+  --color-brand-strong: #0a5c4b;
+  --color-lime: #c7f464; /* Señal */
+  --color-teal: #4fd1c5; /* Halo */
+  --color-polvo: #eef3ef;
+  --color-atencion: #f2b33d;
+  --color-alerta: #e8604c;
 }
 
 @utility v-stack {

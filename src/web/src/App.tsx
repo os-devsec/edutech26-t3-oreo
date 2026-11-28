@@ -1,5 +1,12 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { Activity, BookOpenCheck, MessageSquare, X } from "lucide-react";
+import {
+  Activity,
+  BookOpenCheck,
+  MessageSquare,
+  UserRoundPlus,
+  X,
+} from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 
 import { ChatPanel } from "./components/ChatPanel";
 import { EditPromesaDialog } from "./components/EditPromesaDialog";
@@ -7,6 +14,8 @@ import { FiltersBar } from "./components/FiltersBar";
 import { Header } from "./components/Header";
 import { Pagination } from "./components/Pagination";
 import { PromesasTable } from "./components/PromesasTable";
+import { CLAVE_REGISTROS, RegistrosPanel } from "./components/RegistrosPanel";
+import { listarRegistros } from "./api/registros";
 import { EmptyState, ErrorState, TableSkeleton } from "./components/States";
 import { SummaryLedger } from "./components/SummaryLedger";
 import {
@@ -33,7 +42,7 @@ import type {
 
 const PAGE_SIZE = 10;
 
-type Vista = "promesas" | "radar" | "chat";
+type Vista = "promesas" | "radar" | "registros" | "chat";
 type FiltroCaso = { id: number; codigo: string };
 
 export default function App() {
@@ -64,6 +73,15 @@ export default function App() {
   const promesasQuery = usePromesas(filters);
   const resumenQuery = useResumen();
   const radarResumenQuery = useRadarResumen();
+  const registrosQuery = useQuery({
+    queryKey: CLAVE_REGISTROS,
+    queryFn: listarRegistros,
+    refetchInterval: 30_000,
+  });
+  const registrosPorRevisar = registrosQuery.data?.filter(
+    (registro) =>
+      registro.estado === "completo" || registro.estado === "incompleto",
+  ).length;
   const mutation = useActualizarPromesa();
 
   const hayFiltros =
@@ -180,7 +198,7 @@ export default function App() {
         <div
           role="tablist"
           aria-label="Módulos del panel"
-          className="mt-8 inline-flex w-full max-w-xl gap-1 rounded-full border border-line bg-white/70 p-1 shadow-[0_18px_40px_-36px_rgba(16,42,46,0.7)]"
+          className="mt-8 inline-flex w-full max-w-3xl gap-1 rounded-full border border-line bg-white/70 p-1 shadow-[0_18px_40px_-36px_rgba(16,42,46,0.7)]"
         >
           <button
             id="tab-promesas"
@@ -232,6 +250,34 @@ export default function App() {
               )}
             >
               {radarResumenQuery.data?.riesgo_alto ?? "—"}
+            </span>
+          </button>
+          <button
+            id="tab-registros"
+            type="button"
+            role="tab"
+            aria-selected={vista === "registros"}
+            aria-controls="panel-registros"
+            onClick={() => setVista("registros")}
+            className={cn(
+              "h-stack h-10 min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-2 text-xs font-semibold transition sm:px-4 sm:text-sm",
+              vista === "registros"
+                ? "bg-ink text-paper shadow-sm"
+                : "text-ink-soft hover:bg-paper hover:text-ink",
+            )}
+          >
+            <UserRoundPlus className="hidden h-4 w-4 md:block" aria-hidden />
+            <span className="md:hidden">Registros</span>
+            <span className="hidden md:inline">Nuevos registros</span>
+            <span
+              className={cn(
+                "rounded-full px-2 py-0.5 font-mono text-[10px]",
+                vista === "registros"
+                  ? "bg-lime text-ink"
+                  : "bg-line/70 text-ink-soft",
+              )}
+            >
+              {registrosPorRevisar ?? "—"}
             </span>
           </button>
           <button
@@ -339,6 +385,15 @@ export default function App() {
               onNotify={pushToast}
             />
           </div>
+        ) : vista === "registros" ? (
+          <div
+            id="panel-registros"
+            role="tabpanel"
+            aria-labelledby="tab-registros"
+            className="mt-6 animate-rise"
+          >
+            <RegistrosPanel onNotify={pushToast} />
+          </div>
         ) : vista === "chat" ? (
           <div
             id="panel-chat"
@@ -351,10 +406,10 @@ export default function App() {
         ) : null}
 
         <footer className="mt-10 h-stack flex-wrap items-center justify-between gap-3 border-t border-line pt-5 text-[11px] text-ink-soft">
-          <p>Colegio 360 · Cobranza y permanencia</p>
+          <p>Órbita · Cobranza y permanencia escolar</p>
           <p className="h-stack items-center gap-2">
             <span className="h-1.5 w-1.5 rounded-full bg-brand" />
-            Prototipo de hackathon · sin autenticación
+            Team 3 · Oreo · Prototipo de hackathon con datos sintéticos
           </p>
         </footer>
       </div>
