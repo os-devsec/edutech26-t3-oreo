@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { Activity, BookOpenCheck, X } from "lucide-react";
+import { Activity, BookOpenCheck, MessageSquare, X } from "lucide-react";
 
+import { ChatPanel } from "./components/ChatPanel";
 import { EditPromesaDialog } from "./components/EditPromesaDialog";
 import { FiltersBar } from "./components/FiltersBar";
 import { Header } from "./components/Header";
@@ -32,7 +33,7 @@ import type {
 
 const PAGE_SIZE = 10;
 
-type Vista = "promesas" | "radar";
+type Vista = "promesas" | "radar" | "chat";
 type FiltroCaso = { id: number; codigo: string };
 
 export default function App() {
@@ -189,14 +190,15 @@ export default function App() {
             aria-controls="panel-promesas"
             onClick={() => setVista("promesas")}
             className={cn(
-              "h-stack h-10 flex-1 items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold transition sm:text-sm",
+              "h-stack h-10 min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-2 text-xs font-semibold transition sm:px-4 sm:text-sm",
               vista === "promesas"
                 ? "bg-ink text-paper shadow-sm"
                 : "text-ink-soft hover:bg-paper hover:text-ink",
             )}
           >
-            <BookOpenCheck className="h-4 w-4" aria-hidden />
-            Libro de promesas
+            <BookOpenCheck className="hidden h-4 w-4 sm:block" aria-hidden />
+            <span className="sm:hidden">Promesas</span>
+            <span className="hidden sm:inline">Libro de promesas</span>
             <span
               className={cn(
                 "rounded-full px-2 py-0.5 text-[10px]",
@@ -214,14 +216,15 @@ export default function App() {
             aria-controls="panel-radar"
             onClick={() => setVista("radar")}
             className={cn(
-              "h-stack h-10 flex-1 items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold transition sm:text-sm",
+              "h-stack h-10 min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-2 text-xs font-semibold transition sm:px-4 sm:text-sm",
               vista === "radar"
                 ? "bg-ink text-paper shadow-sm"
                 : "text-ink-soft hover:bg-paper hover:text-ink",
             )}
           >
-            <Activity className="h-4 w-4" aria-hidden />
-            Radar de permanencia
+            <Activity className="hidden h-4 w-4 sm:block" aria-hidden />
+            <span className="sm:hidden">Radar</span>
+            <span className="hidden sm:inline">Radar de permanencia</span>
             <span
               className={cn(
                 "rounded-full px-2 py-0.5 text-[10px]",
@@ -229,6 +232,32 @@ export default function App() {
               )}
             >
               {radarResumenQuery.data?.riesgo_alto ?? "—"}
+            </span>
+          </button>
+          <button
+            id="tab-chat"
+            type="button"
+            role="tab"
+            aria-selected={vista === "chat"}
+            aria-controls="panel-chat"
+            onClick={() => setVista("chat")}
+            className={cn(
+              "h-stack h-10 min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-2 text-xs font-semibold transition sm:px-4 sm:text-sm",
+              vista === "chat"
+                ? "bg-ink text-paper shadow-sm"
+                : "text-ink-soft hover:bg-paper hover:text-ink",
+            )}
+          >
+            <MessageSquare className="hidden h-4 w-4 sm:block" aria-hidden />
+            <span className="sm:hidden">Asistente</span>
+            <span className="hidden sm:inline">Asistente de datos</span>
+            <span
+              className={cn(
+                "rounded-full px-2 py-0.5 text-[10px]",
+                vista === "chat" ? "bg-lime text-ink" : "bg-line/70 text-ink-soft",
+              )}
+            >
+              IA
             </span>
           </button>
         </div>
@@ -298,7 +327,7 @@ export default function App() {
               ) : null}
             </section>
           </div>
-        ) : (
+        ) : vista === "radar" ? (
           <div
             id="panel-radar"
             role="tabpanel"
@@ -310,7 +339,16 @@ export default function App() {
               onNotify={pushToast}
             />
           </div>
-        )}
+        ) : vista === "chat" ? (
+          <div
+            id="panel-chat"
+            role="tabpanel"
+            aria-labelledby="tab-chat"
+            className="mt-6 animate-rise"
+          >
+            <ChatPanel />
+          </div>
+        ) : null}
 
         <footer className="mt-10 h-stack flex-wrap items-center justify-between gap-3 border-t border-line pt-5 text-[11px] text-ink-soft">
           <p>Colegio 360 · Cobranza y permanencia</p>

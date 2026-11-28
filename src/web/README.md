@@ -42,15 +42,39 @@ VITE_API_URL=https://api.tudominio.com
 
 Vite inyecta esa variable en tiempo de build, así que vuelve a compilar si cambia.
 
+## Asistente de datos (chat con n8n)
+
+La tercera pestaña envía cada mensaje a un webhook de n8n. Copia `.env.example` y completa:
+
+```env
+VITE_N8N_CHAT_WEBHOOK_URL=https://n8n.tudominio.com/webhook/<id>
+# opcional, solo para la demo:
+VITE_N8N_CHAT_TOKEN=
+```
+
+Si la URL está vacía, el panel funciona en **modo demo** con respuestas locales y la etiqueta `n8n · pendiente`. Cuando la URL está configurada, la etiqueta cambia a `n8n · conectado` y el front envía:
+
+```json
+{
+  "session_id": "<uuid>",
+  "mensaje": "¿cuántas pensiones están vencidas?",
+  "contexto": { "modulo": "cobranza-permanencia" }
+}
+```
+
+El webhook debe responder JSON con `reply` (obligatorio) y, opcionalmente, `sugerencias` y `fuentes` (arrays de strings). El contrato completo está en `docs/n8n-reportes-y-chat.md`.
+
+> `VITE_*` se inyecta en el bundle: **no pongas secretos reales ahí**. Para producción, apunta el front a un endpoint propio (BFF) que añada el token en el servidor.
+
 ## Estructura TypeScript
 
 ```text
 src/
 ├── App.tsx                 # página única: pestañas y salto radar → promesas
 ├── main.tsx                # QueryClientProvider + entrada React
-├── api/                    # clientes tipados de promesas y radar
+├── api/                    # clientes tipados de promesas, radar y chat
 ├── hooks/                  # useQuery/useMutation por módulo
-├── components/             # tabla, filtros, KPIs, diálogos y estados
+├── components/             # tabla, filtros, KPIs, chat, diálogos y estados
 ├── pages/RadarDashboard.tsx# panel del radar dentro de la misma página
 └── types.ts                # contratos compartidos con la API
 ```
@@ -69,6 +93,7 @@ CORS_ORIGINS=https://cobranza.tudominio.com
 - **Edición:** monto, fecha de compromiso, estado, monto abonado y fecha de abono, con validaciones y auditoría.
 - **Radar de permanencia:** resumen de la última corrida, filtros por nivel/estado/búsqueda, puntaje y factores por familia, seguimiento editable y detalle con auditoría.
 - **Integración:** desde cada familia del radar se abre el listado de promesas filtrado por `caso_id`, sin salir de la página.
+- **Asistente de datos:** pestaña de chat que dispara un webhook de n8n (IA + Supabase) con modo demo incluido.
 - Avisos de éxito/error y estados de carga/vacío en ambos módulos.
 
 ## Seguridad
