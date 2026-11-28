@@ -2,10 +2,10 @@
 
 > **Qué es este documento:** la declaración explícita de todo lo que **no fue escrito desde cero durante el Hackathon EduTech 2026**: datos provistos, herramientas de terceros, investigación previa, plantillas, servicios y cualquier activo reutilizado. Su objetivo es que el jurado pueda distinguir con claridad el trabajo del equipo de lo que ya existía.
 
-**Proyecto:** Colegio 360 · `edutech26-t3-oreo`
+**Proyecto:** Colegio 360 · Modo Retención · `edutech26-t3-oreo`
 **Equipo:** 3 · Oreo
 **Evento:** Hackathon EduTech 2026
-**Última actualización:** 2026-11-27
+**Última actualización:** 2026-11-28
 
 ---
 
@@ -40,16 +40,17 @@ Estas herramientas se usan como dependencias o servicios. **No son código escri
 
 | Herramienta / servicio | Uso en el proyecto | Licencia / condición | Enlace |
 | --- | --- | --- | --- |
-| **n8n** | Orquestación de recordatorios, webhooks de pago, validación de contratos y mensajería. | Sustainable Use License (fair-code; **no** es OSI open source). Revisar condiciones para uso comercial. | https://n8n.io · https://docs.n8n.io/sustainable-use-license/ |
-| **PostgreSQL** | Base de datos relacional propuesta. | PostgreSQL License (permisiva) | https://www.postgresql.org |
-| **Supabase** | Postgres gestionado, autenticación, storage y RLS (propuesto). | Apache 2.0 (self-host) / servicio SaaS con términos propios | https://supabase.com/docs |
-| **WhatsApp Cloud API** | Envío de recordatorios, confirmaciones y chatbot. | Términos y políticas de Meta; requiere plantillas aprobadas | https://developers.facebook.com/docs/whatsapp/cloud-api |
+| **n8n** | Radar nocturno, negociador de cobranza y reporte bajo demanda. | Sustainable Use License (fair-code; **no** es OSI open source). Revisar condiciones para uso comercial. | https://n8n.io · https://docs.n8n.io/sustainable-use-license/ |
+| **PostgreSQL** | Base de datos relacional y vistas de riesgo. | PostgreSQL License (permisiva) | https://www.postgresql.org |
+| **Supabase** | Postgres gestionado, autenticación y RLS (propuesto). | Apache 2.0 (self-host) / servicio SaaS con términos propios | https://supabase.com/docs |
+| **WhatsApp Cloud API** | Oferta de pago, promesas y confirmaciones. | Términos y políticas de Meta; requiere plantillas aprobadas | https://developers.facebook.com/docs/whatsapp/cloud-api |
 | **SMTP / proveedor de correo** | Canal alternativo para familias sin WhatsApp. | Según proveedor | — |
-| **Pasarela de pagos** | Cobro de pensiones y webhook de confirmación. Candidatas: Payphone, Kushki o Datafast. | Según contrato con el proveedor | https://payphone.app · https://kushki.com · https://www.datafast.com.ec |
-| **Proveedor de LLM** | Validación multimodal de contratos firmados y chatbot de padres. | Según proveedor (API de pago) | https://platform.openai.com/docs |
-| **Next.js / React** | Framework propuesto para portal y dashboard. | MIT | https://nextjs.org |
+| **Proveedor de LLM** | Clasificar la intención de la respuesta y redactar el diagnóstico del reporte. | Según proveedor (API de pago) | https://platform.openai.com/docs |
+| **FastAPI** | Framework de la API. | MIT | https://fastapi.tiangolo.com |
+| **reportlab** | Generación del PDF del reporte. | BSD | https://www.reportlab.com |
+| **Next.js / React** | Framework propuesto para el dashboard. | MIT | https://nextjs.org |
 | **Tailwind CSS** | Estilos de la interfaz (propuesto). | MIT | https://tailwindcss.com |
-| **Python** | Verificación de CSV y scripts de apoyo. | PSF License | https://www.python.org |
+| **Python** | API, carga de datos y scripts de apoyo. | PSF License | https://www.python.org |
 
 > **Nota sobre n8n:** su licencia permite ciertos usos, pero no es una licencia open source tradicional. Si el colegio lo despliega comercialmente, debe revisar la Sustainable Use License.
 
@@ -64,48 +65,38 @@ Ninguno de estos proyectos se copió. Se citan porque informaron decisiones de p
 | Referencia | Qué aporta | Qué tomamos |
 | --- | --- | --- |
 | **Gibbon** | Plataforma escolar open source con módulos de estudiantes, asistencia y finanzas. | La idea de una vista 360° del estudiante y la separación por módulos. |
-| **OpenSIS** | Sistema de información estudiantil open source. | Referencia de entidades: estudiante, representante, curso, matrícula. |
-| **Fedena** | ERP escolar con módulos administrativos y financieros. | Referencia de alcance: matrícula, cobros y comunicación en un solo lugar. |
+| **OpenSIS** | Sistema de información estudiantil open source. | Referencia de entidades: estudiante, representante, curso, pensión. |
+| **Fedena** | ERP escolar con módulos administrativos y financieros. | Referencia de alcance: cobros y comunicación en un solo lugar. |
 
 No se reutilizó código, esquema de base de datos ni interfaz de estos proyectos.
 
-### 4.2 Alerta temprana, asistencia y comunicación con familias
+### 4.2 Alerta temprana y retención
 
 | Referencia | Hallazgo / aporte | Relación con Colegio 360 |
 | --- | --- | --- |
-| Balfanz, Herzog & Mac Iver (2007) | Indicadores tempranos de desenganche escolar (asistencia, notas, comportamiento) permiten intervenir antes de la deserción. | Inspira la vista de seguimiento del dashboard, aunque el foco del MVP es administrativo. |
-| Everyone Graduates Center (Johns Hopkins) | Marcos de *Early Warning Systems* y uso de indicadores para priorizar intervenciones. | Inspira las alertas de estudiantes que requieren seguimiento. |
-| Rogers & Feller (2018) | Mensajes a padres, diseñados con psicología del comportamiento, reducen ausencias a escala. | Inspira el tono y la cadencia de los recordatorios, no solo el envío masivo. |
-| Bergman (2021) | Reducir fricciones de información entre padres y escuela mejora la inversión educativa. | Justifica el chatbot y las notificaciones proactivas. |
+| Balfanz, Herzog & Mac Iver (2007) | Indicadores tempranos de desenganche escolar (asistencia, notas, comportamiento) permiten intervenir antes de la deserción. | Inspira el radar y la vista de riesgo por familia. |
+| Everyone Graduates Center (Johns Hopkins) | Marcos de *Early Warning Systems* y uso de indicadores para priorizar intervenciones. | Inspira la priorización de casos y el nivel de riesgo. |
+| Rogers & Feller (2018) | Mensajes a padres, diseñados con psicología del comportamiento, reducen ausencias a escala. | Inspira el tono y la cadencia de la oferta, no solo el envío masivo. |
+| Bergman (2021) | Reducir fricciones de información entre padres y escuela mejora la inversión educativa. | Justifica las notificaciones proactivas y la transparencia del estado de cuenta. |
 
-**Importante:** el MVP **no** implementa un modelo predictivo de deserción ni entrena IA con datos de estudiantes. Esas referencias son inspiración de producto.
+**Importante:** el MVP **no** entrena un modelo predictivo de deserción. El puntaje es un **índice de reglas** calculado en SQL, explícito y auditable.
 
-### 4.3 Cobranza, dunning y pagos
+### 4.3 Cobranza y negociación
 
 | Referencia | Qué aporta | Qué tomamos |
 | --- | --- | --- |
-| **Stripe Billing / Revenue Recovery** | Patrón de reintentos y recordatorios ante pagos fallidos (*dunning*). | La secuencia T-5 / T-1, confirmación y reintento. |
-| **Pasarelas locales (Payphone, Kushki, Datafast)** | Integración de pagos y webhooks en Ecuador/LatAm. | El diseño del webhook y la conciliación. |
-| **Plataformas de cobro escolar** | Cobros recurrentes, estados de cuenta y conciliación para colegios. | La idea de separar "pensión" de "pago" y llevar estado por mes. |
+| **Stripe Billing / Revenue Recovery** | Patrón de reintentos y recordatorios ante pagos fallidos (*dunning*). | La idea de una secuencia y de pausar recordatorios cuando hay una promesa activa. |
+| **Investigación en planes de pago** | Los planes fraccionados reducen el impago cuando la familia puede elegir. | La oferta de "pagar hoy, fraccionar en 2 o prórroga de 5 días". |
+| **Plataformas de cobro escolar** | Cobros recurrentes, estados de cuenta y conciliación para colegios. | La idea de separar "pensión" de "promesa de pago" y llevar estado por mes. |
 
 No se implementó un motor de dunning completo ni se copiaron flujos propietarios.
 
-### 4.4 Firma electrónica y análisis de contratos
-
-| Referencia | Qué aporta | Qué tomamos |
-| --- | --- | --- |
-| **DocuSign, Dropbox Sign, Adobe Acrobat Sign** | Firma electrónica, evidencia y auditoría. | El concepto de sobre firmado y verificación. |
-| **Google Document AI, AWS Textract, Azure AI Document Intelligence** | OCR y extracción de campos de documentos. | La necesidad de extraer datos del PDF antes de validar. |
-| **Spellbook, Luminance, LegalOn** | Revisión de contratos asistida por IA. | El patrón de "sugerir, no decidir": la IA marca observaciones y un humano aprueba. |
-
-**Decisión:** para el hackathon se usa un LLM general con salida estructurada, no un servicio legal certificado. La validación es un apoyo, no un dictamen jurídico.
-
-### 4.5 Chatbots y automatización
+### 4.4 Cobranza conversacional y automatización
 
 | Referencia | Qué aporta | Qué tomamos |
 | --- | --- | --- |
 | **WhatsApp Business Platform** | Canal principal de comunicación en Ecuador. | Plantillas, ventana de conversación y webhooks. |
-| **Patrones de FAQ + RAG** | Responder con contexto y escalar cuando hay incertidumbre. | El chatbot consulta el contexto del estudiante y deriva a un humano. |
+| **Patrones de clasificación de intención** | Convertir texto libre en una acción acotada. | El clasificador devuelve un enum; la API aplica las reglas. |
 | **n8n templates / Zapier / Make** | Patrones de automatización low-code. | La separación entre disparador, transformación y acción. Los workflows se escribieron para este proyecto. |
 
 ---
@@ -115,10 +106,11 @@ No se implementó un motor de dunning completo ni se copiaron flujos propietario
 | Activo | Origen / autoría | Licencia | Dónde se usa | Estado |
 | --- | --- | --- | --- | --- |
 | Dataset sintético | Organización del hackathon | CC0 | `data/` | Provisto, sin modificar |
-| Workflows de n8n | Escritos para este proyecto | MIT | `n8n/*.json` | Nuevos |
-| Diagrama de arquitectura | Generado para este proyecto con asistencia de IA (ver `AI_USAGE.md`) | MIT | `docs/arquitectura.png` | Nuevo |
-| Pitch del Show and Tell | Generado para este proyecto con asistencia de IA (ver `AI_USAGE.md`) | MIT | `docs/pitch.pdf` | Nuevo |
+| Workflows de n8n | Escritos para este proyecto | MIT | `n8n/*.json` | Pendientes de exportar (`05`–`07`) |
+| Modelo de datos | Diseñado para este proyecto con asistencia de IA (ver `AI_USAGE.md`) | MIT | `docs/modelo-datos.md` | Nuevo |
 | Documentación base | Redactada para este proyecto con asistencia de IA (ver `AI_USAGE.md`) | MIT | `README.md`, `PRIOR_WORK.md`, `AI_USAGE.md` | Nueva |
+| Diagrama de arquitectura | Generado para la versión anterior | MIT | `docs/arquitectura.png` | Desactualizado; regenerar |
+| Pitch del Show and Tell | Generado para la versión anterior | MIT | `docs/pitch.pdf` | Desactualizado; regenerar |
 | _Completar si aplica_ | _Plantilla de Next.js, Supabase starter, boilerplate, design system, etc._ | _—_ | _—_ | _—_ |
 
 > **Si el equipo usó un template** (por ejemplo, `create-next-app`, un starter de Supabase, un kit de UI o un proyecto anterior), agrégalo a esta tabla con su licencia y la ruta donde se usa. No basta con que sea "solo el esqueleto".
@@ -130,12 +122,12 @@ No se implementó un motor de dunning completo ni se copiaron flujos propietario
 | Entregable | Estado | Autor(es) | Notas |
 | --- | --- | --- | --- |
 | Definición del problema y usuario | _Completar_ | _Equipo_ | — |
-| Flujo de matrícula y contrato | _Completar_ | _Equipo_ | — |
-| Workflows de n8n | _Completar_ | _Equipo_ | JSON en `n8n/` |
-| Portal / dashboard | _Completar_ | _Equipo_ | Código en `src/` |
-| Validación de contrato con IA | _Completar_ | _Equipo_ | Requiere revisión humana |
-| Chatbot de padres | _Completar_ | _Equipo_ | — |
-| Pitch y demo | _Completar_ | _Equipo_ | `docs/pitch.pdf` |
+| Radar de permanencia (diseño) | _Completar_ | _Equipo_ | `docs/modelo-datos.md` |
+| Negociador de cobranza (diseño) | _Completar_ | _Equipo_ | Workflow `06` pendiente |
+| Reporte y propuesta de beca (diseño) | _Completar_ | _Equipo_ | Workflow `07` pendiente |
+| API `permanencia` | _Completar_ | _Equipo_ | Código en `src/` |
+| Dashboard | _Completar_ | _Equipo_ | Pendiente |
+| Pitch y demo | _Completar_ | _Equipo_ | `docs/pitch.pdf` (regenerar) |
 
 > **Cómo completar:** reemplaza `_Completar_` con el estado real (hecho, prototipo, pendiente) y los nombres del equipo. Si una funcionalidad se construyó antes del evento, muévela a la sección 5.
 
@@ -147,7 +139,7 @@ No se implementó un motor de dunning completo ni se copiaron flujos propietario
 - ❌ Datos reales de estudiantes, representantes o menores de edad.
 - ❌ Un sistema propietario de un colegio real.
 - ❌ Un modelo de IA entrenado o ajustado con datos de estudiantes.
-- ❌ Contratos, plantillas legales o documentos reales.
+- ❌ Una pasarela de pagos real (el MVP no cobra con tarjeta).
 - ❌ Credenciales, tokens o claves de terceros dentro del repositorio.
 
 Si alguna de estas afirmaciones deja de ser cierta, actualiza este documento antes de la entrega.
@@ -189,21 +181,8 @@ Si alguna de estas afirmaciones deja de ser cierta, actualiza este documento ant
 - Supabase. *Documentation*. https://supabase.com/docs
 - WhatsApp Cloud API. *Documentation*. https://developers.facebook.com/docs/whatsapp/cloud-api
 - OpenAI. *API Documentation*. https://platform.openai.com/docs
+- FastAPI. *Documentation*. https://fastapi.tiangolo.com
+- ReportLab. *Documentation*. https://docs.reportlab.com
 - Stripe. *Billing documentation*. https://docs.stripe.com/billing
-- Payphone. https://payphone.app
-- Kushki. https://kushki.com
-- Datafast. https://www.datafast.com.ec
-
-**Firma y documentos**
-
-- DocuSign. https://www.docusign.com
-- Dropbox Sign. https://sign.dropbox.com
-- Adobe Acrobat Sign. https://www.adobe.com/sign.html
-- Google Cloud Document AI. https://cloud.google.com/document-ai
-- AWS Textract. https://aws.amazon.com/textract/
-- Azure AI Document Intelligence. https://azure.microsoft.com/products/ai-services/ai-document-intelligence
-- Spellbook. https://www.spellbook.legal
-- Luminance. https://www.luminance.com
-- LegalOn. https://www.legalontech.com
 
 > Las marcas mencionadas pertenecen a sus respectivos dueños. Su mención es descriptiva y no implica afiliación ni respaldo.

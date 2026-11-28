@@ -1,6 +1,6 @@
-# Colegio 360 · `edutech26-t3-oreo`
+# Colegio 360 · Modo Retención
 
-> Operación escolar automatizada de punta a punta: matrícula digital, contratos con validación por IA, cobro de pensiones, mensajería con familias y dashboard administrativo.
+> **Cobranza escolar que decide con contexto.** Radar de permanencia, negociación por WhatsApp y becas con ROI, para colegios pequeños que hoy operan con Excel y papel.
 
 ![Hackathon EduTech 2026](https://img.shields.io/badge/Hackathon-EduTech%202026-C7F464?style=flat-square)
 ![Equipo](https://img.shields.io/badge/Equipo-3%20%C2%B7%20Oreo-4FD1C5?style=flat-square)
@@ -9,14 +9,20 @@
 
 **Colegio 360** es el nombre de trabajo de la solución del equipo **Oreo (Team 3)** para el Hackathon EduTech 2026. El prototipo usa exclusivamente el dataset sintético provisto por la organización.
 
+> **Estado del repositorio:** limpieza completada. Se eliminó el módulo de pasarela y los workflows anteriores; la implementación de Modo Retención (esquema, API y workflows 05–07) es el siguiente paso. Ver [Estado del proyecto](#estado-del-proyecto).
+
 ---
 
 ## Índice
 
 - [Problema](#problema)
+- [Insight](#insight)
 - [Usuario](#usuario)
 - [Solución](#solución)
+- [Diferencial](#diferencial)
+- [Flujo](#flujo)
 - [Arquitectura](#arquitectura)
+- [Modelo de datos](#modelo-de-datos)
 - [Cómo correrlo](#cómo-correrlo)
 - [Estructura del repositorio](#estructura-del-repositorio)
 - [Datos](#datos)
@@ -28,108 +34,125 @@
 
 ## Problema
 
-Los colegios pequeños y medianos de la Sierra ecuatoriana operan su parte administrativa con una mezcla de Excel, WhatsApp y papel. Eso genera cuatro dolores concretos:
+Los colegios pequeños y medianos de la Sierra ecuatoriana cobran con una mezcla de Excel, WhatsApp y papel. El resultado no es solo mora: es **deserción silenciosa**.
 
-1. **Cobranza manual y reactiva.** Conciliar cientos de pensiones al mes, detectar mora y perseguir pagos uno por uno consume el tiempo del personal administrativo. En el dataset hay **2.400 registros de pensión** para solo **240 estudiantes** en un año lectivo.
-2. **Matrícula con papeleo disperso.** Los representantes envían documentos por WhatsApp o correo; secretaría los reenvía, los archiva y transcribe. Los contratos llegan incompletos, sin firma o con datos que no coinciden.
-3. **Comunicación tardía y repetitiva.** Las familias no saben con certeza cuándo vence la pensión, si el pago se registró o cómo va el estudiante. El personal responde las mismas preguntas decenas de veces.
-4. **Datos sin una vista única.** Notas, asistencia, pensiones y datos del representante viven en archivos separados. Cuando un estudiante necesita apoyo, nadie ve el panorama completo a tiempo.
+En el dataset (240 estudiantes, año lectivo 2025-2026):
 
-**Costo del statu quo:** horas administrativas perdidas, mora que se descubre tarde, contratos observados y familias que se enteran de los problemas cuando ya escalaron.
+| Señal | Dato |
+| --- | ---: |
+| Pensiones del año | 2.400 |
+| Pensiones vencidas al corte | 74 |
+| Monto en mora | **USD 12.108** |
+| Familias en mora | **56 de 204 (27%)** |
+| Pagos después del día 10 | 83 de 1.126 (7,4%) |
+| Estudiantes con 2+ señales de riesgo (mora + faltas + notas) | **46** |
+| De esos, ya en mora | 23 |
+
+El personal administrativo persigue cuotas una por una, descubre la mora tarde y no ve que la familia con problemas de pago también tiene un estudiante que dejó de asistir. Cuando reacciona, la familia ya se fue.
+
+**Costo del statu quo:** horas administrativas, cartera que no se recupera y alumnos que se pierden con dos o tres cuotas pendientes.
+
+## Insight
+
+El colegio no tiene un problema de cobranza. Tiene un problema de **decisiones**: a quién cobrarle, cómo, cuándo… y a quién **no** cobrarle para no perder al estudiante.
+
+Un alumno perdido cuesta unos **USD 1.850** al año. Una beca del 25% cuesta **USD 462**. La decisión correcta casi nunca es "insistir más".
 
 ## Usuario
 
 | Prioridad | Usuario | Necesidad principal |
 | --- | --- | --- |
-| **Primario** | Personal administrativo y financiero del colegio (secretaría, cobranzas, bienestar) | Automatizar cobros y matrícula, y tener una vista única para hacer seguimiento sin saltar entre archivos. |
-| **Secundario** | Representantes / padres de familia | Matricularse en línea, firmar el contrato sin imprimir, pagar y recibir información clara y oportuna. |
-| **Terciario** | Dirección del colegio | Ver indicadores de cartera, matrícula y riesgo estudiantil para tomar decisiones. |
+| **Primario** | Administración y cobranzas del colegio | Priorizar casos, negociar sin llamar y saber a quién ofrecer una salida |
+| **Secundario** | Dirección | Decidir becas con evidencia y ver el impacto en cartera y retención |
+| **Terciario** | Familias | Pagar de forma viable y sentirse acompañadas, no perseguidas |
 
-**Job to be done:** *"Quiero que la operación administrativa del colegio se cobre, se documente y se comunique sola, para dedicar el tiempo a los estudiantes y no al papeleo."*
-
-> El colegio del dataset tiene 240 estudiantes de 8vo EGB a 3ro BGU, dos paralelos por curso, año lectivo 2025-2026 (régimen Sierra). Es un tamaño realista para el usuario objetivo: una administración pequeña, no un departamento de TI.
+**Job to be done:** *"Quiero que el colegio cobre solo lo que se puede cobrar y retenga a las familias que están a punto de irse, sin que nadie tenga que perseguir cuotas una por una."*
 
 ## Solución
 
-Colegio 360 cubre el ciclo administrativo completo con seis módulos conectados por **n8n**:
+Tres capas conectadas por **n8n**:
 
-| # | Módulo | Qué hace | Automatización |
+| # | Capa | Qué hace | Automatización |
 | --- | --- | --- | --- |
-| 1 | **Matrícula digital** | Formulario público, carga de documentos y generación del contrato en PDF con los datos del estudiante y del representante. | Validación de campos y creación del expediente. |
-| 2 | **Firma y validación con IA** | El representante firma electrónicamente; una IA multimodal revisa que el PDF esté firmado, que los datos coincidan y que no falten páginas. | Clasificación `válido / observado` con motivos; un humano aprueba el caso final. |
-| 3 | **Cobros automáticos** | Link de pago por pensión, webhook de la pasarela, conciliación del pago y reintentos. | Recordatorios T-5 y T-1, confirmación inmediata, alerta de mora. |
-| 4 | **Mensajería con familias** | WhatsApp y correo para recordatorios, confirmaciones, pagos fallidos y observaciones de contrato. | Plantillas aprobadas y registro de cada envío. |
-| 5 | **Chatbot de padres** | Responde preguntas frecuentes con el contexto del estudiante: estado de pensión, notas, horarios, contacto. | Escalamiento a un humano cuando no está seguro. |
-| 6 | **Dashboard administrativo** | Vista por estudiante y por familia: notas, asistencia, pensiones, contrato, representante y botón de contacto. | Alertas de cartera y de estudiantes que requieren seguimiento. |
+| 1 | **Radar de Permanencia** | Cruza mora, asistencia, notas y hermanos por familia; calcula un puntaje 0–100 y prioriza casos | Cron nocturno; sin intervención humana |
+| 2 | **Negociador de cobranza** | Ofrece por WhatsApp tres salidas: pagar hoy, fraccionar en 2 o prórroga de 5 días. Captura promesas y pausa recordatorios | Máquina de estados con reglas; escala a humano tras 2 incumplimientos |
+| 3 | **Reporte y Fondo de Permanencia** | Calcula ingreso en riesgo vs. costo de beca, redacta el diagnóstico y propone una salida | PDF bajo demanda; el humano aprueba la beca |
 
-### Flujo principal
+### Reglas que no se negocian
+
+- La IA **propone**; un humano aprueba cualquier beca o condonación.
+- Ningún mensaje sale sin consentimiento registrado.
+- Toda acción automática deja fila en `AUDITORIA`.
+- Los datos de la demo son sintéticos. Nunca datos reales de menores.
+
+## Diferencial
+
+1. **Cobranza con salida.** El mercado automatiza la insistencia; nosotros automatizamos la negociación con reglas y la alternativa social (plan, prórroga, beca).
+2. **Contexto cruzado.** Mora + asistencia + notas + hermanos en una sola decisión. La cartera y el bienestar dejan de ser dos mundos.
+3. **La beca como inversión.** Presupuesto asignado por ROI, con evidencia y aprobación humana.
+4. **La familia como unidad.** 36 familias tienen dos hijos; se negocia y se cobra por familia, no por cuota.
+5. **Auditable por diseño.** Cada decisión tiene regla, umbral, actor y fecha.
+
+## Flujo
 
 ```text
-Familia se matricula en el portal
-        │
-        ▼
-Sube documentos ──► Se genera el contrato PDF
-        │
-        ▼
-Firma electrónica ──► IA valida firma y datos ──► Administración aprueba
-        │
-        ▼
-n8n activa el plan de cobros y mensajes
-        │
-        ├──► Recordatorio T-5 / T-1 por WhatsApp o correo
-        ├──► Pago en pasarela ──► webhook ──► conciliación
-        ├──► Confirmación o aviso de pago fallido
-        └──► Dashboard actualizado + alertas de mora
+Cada noche
+  n8n 05 · Radar
+    └─► v_riesgo_permanencia ──► CASO_PERMANENCIA (puntaje, nivel, factores)
+
+Cada mañana
+  n8n 06 · Negociador
+    ├─► Oferta por WhatsApp: pagar hoy | fraccionar en 2 | prórroga 5 días
+    ├─► Respuesta ──► PROMESA_PAGO
+    ├─► Promesa pendiente ──► recordatorios en pausa
+    └─► 2 incumplidas ──► escalado a secretaría
+
+Bajo demanda
+  n8n 07 · Reporte y beca
+    ├─► Ingreso en riesgo vs. costo de beca
+    ├─► PDF con diagnóstico y salida sugerida
+    └─► Aprobación humana ──► beca aplicada ──► pensiones futuras recalculadas
 ```
 
 ## Arquitectura
 
-![Diagrama de arquitectura](docs/arquitectura.png)
-
 **Componentes:**
 
-- **Portal web y dashboard:** experiencia para familias y personal administrativo.
-- **n8n:** orquestador de recordatorios, webhooks de pago, validación de contratos y mensajería. Los workflows exportados están en [`n8n/`](n8n/).
-- **PostgreSQL / Supabase:** estudiantes, representantes, pensiones, contratos, notificaciones y auditoría. Storage para PDFs firmados y documentos.
-- **Pasarela de pagos:** cobro y webhook de confirmación (proveedor local a definir: Payphone, Kushki o Datafast).
-- **WhatsApp Cloud API + SMTP:** entrega de mensajes y correos.
-- **IA / LLM:** validación del contrato firmado y chatbot de padres. Las claves viven en el backend, nunca en el navegador.
+- **API FastAPI** (`src/`): reglas de negocio, persistencia y generación de PDF.
+- **PostgreSQL / Supabase**: modelo de datos y vistas de riesgo.
+- **n8n**: radar nocturno, negociador de WhatsApp y reporte bajo demanda.
+- **WhatsApp Cloud API**: canal con las familias (mock en `DEMO_MODE`).
+- **LLM**: clasifica la intención de la respuesta y redacta el diagnóstico del reporte. Nunca decide.
+- **reportlab**: PDF del reporte de permanencia.
 
-**Decisiones de diseño:**
+**Ya no forma parte de la solución:** pasarela de pagos, cobro automático con tarjeta, matrícula digital, contratos y chatbot de padres. Esos módulos se eliminaron junto con sus workflows.
 
-- n8n concentra la automatización para que el equipo pueda iterar sin recompilar la app.
-- La IA **no aprueba sola**: emite un veredicto con motivos y el personal confirma. Un falso positivo en un contrato tiene consecuencias legales.
-- Los webhooks se validan con secreto compartido; en producción se reemplaza por HMAC con el cuerpo crudo.
-- Todo dato del prototipo es sintético. No se cargan datos reales de menores.
+> El diagrama de arquitectura (`docs/arquitectura.png`) y el pitch (`docs/pitch.pdf`) corresponden a la versión anterior y deben regenerarse.
+
+## Modelo de datos
+
+El detalle completo —ERD, restricciones, vistas, fórmula de riesgo, flujos y catálogo de auditoría— está en [`docs/modelo-datos.md`](docs/modelo-datos.md).
+
+Resumen: 11 tablas (`representante`, `estudiante`, `pension`, `asistencia`, `nota`, `caso_permanencia`, `conversacion_cobranza`, `promesa_pago`, `propuesta_beca`, `notificacion`, `auditoria`) y 3 vistas de análisis.
 
 ## Cómo correrlo
 
 ### Requisitos
 
-- Node.js 20+ (para n8n y la app web)
-- Docker (opcional, recomendado para n8n) o `npx n8n`
-- Python 3.11+ (opcional, para verificar los CSV)
-- Cuentas o credenciales de: n8n, PostgreSQL/Supabase, WhatsApp Cloud API, pasarela de pagos y un proveedor de LLM
+- Python 3.11+
+- PostgreSQL 14+ (local o Supabase)
+- n8n (`npx n8n` o Docker) para los workflows
+- Credenciales de WhatsApp Cloud API y un proveedor de LLM (opcionales con `DEMO_MODE=true`)
 
-### 1. Clonar y configurar variables
+### 1. Variables de entorno
 
 ```bash
-git clone <URL-DEL-REPO>
-cd edutech26-t3-oreo
 cp .env.example .env
 ```
 
-En Windows PowerShell:
-
-```powershell
-Copy-Item .env.example .env
-```
-
-Completa `.env` con tus credenciales. **Nunca** subas `.env` al repositorio.
+Completa `DATABASE_URL` y `INTERNAL_API_TOKEN`. Para la demo sin credenciales externas, deja `DEMO_MODE=true`.
 
 ### 2. Verificar el dataset
-
-Los CSV ya están en [`data/`](data/). Para confirmar que están completos:
 
 ```bash
 python - <<'PY'
@@ -154,97 +177,53 @@ Get-ChildItem data\*.csv | ForEach-Object {
 
 Salida esperada: 240 estudiantes, 18.480 asistencias, 10.080 notas, 2.400 pensiones, 420 bloques de horario y 14 docentes.
 
-### 3. Levantar n8n e importar los workflows
+### 3. Base de datos
 
-Con Docker:
-
-```bash
-docker run -it --rm \
-  --name n8n \
-  -p 5678:5678 \
-  -v n8n_data:/home/node/.n8n \
-  -e N8N_ENCRYPTION_KEY="$N8N_ENCRYPTION_KEY" \
-  docker.n8n.io/n8nio/n8n
-```
-
-O sin Docker:
+El esquema nuevo todavía no está escrito. Cuando exista:
 
 ```bash
-npx n8n
+psql -d colegio -v ON_ERROR_STOP=1 -f src/db/01_esquema.sql
 ```
 
-Abre `http://localhost:5678`, ve a **Workflows → Import from File** e importa los JSON de [`n8n/`](n8n/). Luego configura las variables de entorno de n8n (`APP_URL`, `INTERNAL_API_TOKEN`, `WHATSAPP_*`, `OPENAI_*`). El detalle está en [`n8n/README.md`](n8n/README.md).
-
-### 4. Probar un webhook de pago
-
-Con n8n corriendo y el workflow `02 · Webhook de pagos` activo:
-
-```bash
-curl -X POST http://localhost:5678/webhook/pago-webhook \
-  -H "Content-Type: application/json" \
-  -H "x-webhook-secret: $N8N_WEBHOOK_SECRET" \
-  -d '{
-    "pago_id": "PAG-2026-001",
-    "estudiante_id": "EST-001",
-    "monto": 185,
-    "estado": "exitoso",
-    "fecha": "2026-01-10"
-  }'
-```
-
-La respuesta esperada es `{"ok": true}` y el flujo dispara la confirmación por WhatsApp y el registro en el backend.
-
-> En PowerShell, usa `$env:N8N_WEBHOOK_SECRET` en lugar de `$N8N_WEBHOOK_SECRET`.
-
-### 5. App web
-
-El código de la aplicación se integra en [`src/`](src/). La estructura de módulos y las convenciones están descritas en [`src/README.md`](src/README.md). Cuando el `package.json` esté disponible:
+### 4. API
 
 ```bash
 cd src
-npm install
-npm run dev
+python -m venv .venv
+.venv\Scripts\activate        # Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn main:app --reload --port 8000
 ```
 
-> **Estado actual:** el repositorio deja listos el dataset, la documentación, el diagrama, el pitch y los workflows de n8n. La app web es el siguiente entregable; `src/` ya tiene la separación de módulos para incorporarla.
+Hoy solo responde `GET /health`; el módulo `permanencia` está pendiente.
+
+### 5. n8n
+
+Importa los workflows 05–07 cuando estén exportados en `n8n/`. El contrato de datos y las variables están en [`n8n/README.md`](n8n/README.md).
 
 ## Estructura del repositorio
 
 ```text
 .
-├── README.md            # problema, usuario, solución, cómo correrlo, equipo
-├── PRIOR_WORK.md        # todo lo que no se escribió en el evento
-├── AI_USAGE.md          # herramientas de IA y para qué se usaron
-├── LICENSE              # MIT
-├── .env.example         # variables necesarias, sin valores reales
-├── .gitignore
+├── README.md              # problema, solución, arquitectura y estado
+├── PRIOR_WORK.md          # lo que no se escribió en el evento
+├── AI_USAGE.md            # herramientas de IA y para qué se usaron
+├── LICENSE                # MIT
+├── .env.example           # variables necesarias, sin valores reales
 ├── docs/
-│   ├── arquitectura.png # diagrama de la solución
-│   └── pitch.pdf        # presentación del Show and Tell
+│   ├── modelo-datos.md    # ERD, reglas, vistas y flujos
+│   ├── arquitectura.png   # (versión anterior; regenerar)
+│   └── pitch.pdf          # (versión anterior; regenerar)
 ├── n8n/
-│   ├── README.md
-│   ├── 01-recordatorios-pago.json
-│   ├── 02-webhook-pagos.json
-│   ├── 03-validacion-contrato-ia.json
-│   └── 04-chatbot-padres.json
-├── data/
-│   ├── README.md        # origen y confirmación de datos sintéticos
-│   ├── README-original.md
-│   ├── estudiantes.csv
-│   ├── asistencia.csv
-│   ├── notas.csv
-│   ├── pensiones.csv
-│   ├── horarios.csv
-│   ├── docentes.csv
-│   └── _source/         # ZIP original provisto por la organización
+│   └── README.md          # workflows 05–07 y contrato de datos
+├── data/                  # dataset sintético, sin modificar
 └── src/
-    ├── README.md        # mapa de módulos y convenciones
-    ├── web/             # portal de matrícula + dashboard
-    ├── api/             # endpoints y webhooks
-    ├── ai/              # validación de contratos + chatbot
-    │   └── prompts/     # prompts versionados
-    ├── integrations/    # pagos, WhatsApp, correo, storage
-    └── shared/          # tipos, validaciones y utilidades
+    ├── main.py            # app FastAPI única
+    ├── api/               # módulos (permanencia: pendiente)
+    ├── integrations/      # WhatsApp, LLM, PDF (pendiente)
+    ├── shared/            # config, BD, errores, seguridad
+    ├── db/                # esquema SQL (pendiente)
+    └── tests/
 ```
 
 ## Datos
@@ -259,14 +238,15 @@ npm run dev
 
 | Entregable | Estado |
 | --- | --- |
-| Dataset sintético ordenado en `data/` | ✅ Listo |
-| Documentación (README, prior work, AI usage) | ✅ Listo |
-| Diagrama de arquitectura | ✅ Listo |
-| Pitch del Show and Tell | ✅ Listo |
-| Workflows de n8n exportados | ✅ Listos para importar |
-| App web (matrícula + dashboard) | 🟡 Pendiente de integrar en `src/` |
-| Integración real con pasarela y WhatsApp | ⏳ Requiere credenciales |
-| Validación de contratos con IA en producción | ⏳ Requiere revisión humana y pruebas |
+| Dataset sintético en `data/` | ✅ Listo |
+| Documentación actualizada a Modo Retención | ✅ Listo |
+| Modelo de datos documentado (`docs/modelo-datos.md`) | ✅ Listo |
+| Limpieza del módulo de pasarela y workflows viejos | ✅ Hecho |
+| Esquema SQL nuevo (`src/db/01_esquema.sql`) | ⏳ Pendiente |
+| API `permanencia` (radar, cobranza, becas) | ⏳ Pendiente |
+| Workflows n8n 05–07 | ⏳ Pendiente |
+| Dashboard administrativo | ⏳ Pendiente |
+| Diagrama de arquitectura y pitch | ⏳ Regenerar |
 
 ## Equipo
 
@@ -285,4 +265,4 @@ npm run dev
 
 Este proyecto está bajo la licencia **MIT**. Ver [`LICENSE`](LICENSE).
 
-El dataset sintético se distribuye bajo **CC0** según lo indicado por la organización del hackathon. Las marcas y servicios de terceros (n8n, WhatsApp, Supabase, proveedores de pago y LLM) pertenecen a sus respectivos dueños.
+El dataset sintético se distribuye bajo **CC0** según lo indicado por la organización. Las marcas y servicios de terceros (n8n, WhatsApp, Supabase, proveedores de LLM) pertenecen a sus respectivos dueños.

@@ -26,10 +26,6 @@ class Settings(BaseSettings):
     # Token que usan n8n y servicios internos (Authorization: Bearer ...).
     internal_api_token: str = ""
 
-    # Pasarela de pagos
-    payment_provider: str = "mock"
-    payment_webhook_secret: str = ""
-
     @property
     def is_development(self) -> bool:
         return self.app_env == "development"
