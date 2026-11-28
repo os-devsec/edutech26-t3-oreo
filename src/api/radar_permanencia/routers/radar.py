@@ -66,10 +66,16 @@ def get_case(case_id: int, conn: Session = Depends(get_db)) -> CaseDetailOut:
 )
 def calculate(
     fecha_corte: date | None = None,
+    solo_nuevos: bool = Query(
+        default=False,
+        description="Si es true, conserva los casos ya materializados y solo crea los faltantes.",
+    ),
     conn: Session = Depends(get_db),
 ) -> RadarRunOut:
     """Calcula y actualiza el caso vigente de cada familia (lo llama n8n)."""
-    return service.calculate(conn, fecha_corte or service.today_guayaquil())
+    return service.calculate(
+        conn, fecha_corte or service.today_guayaquil(), solo_nuevos=solo_nuevos
+    )
 
 
 @router.patch("/cases/{case_id}/status", response_model=CaseDetailOut)

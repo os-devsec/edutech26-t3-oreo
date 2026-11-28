@@ -43,11 +43,11 @@ def get_case(conn: Session, case_id: int) -> dict:
     return case
 
 
-def calculate(conn: Session, cutoff: date) -> dict:
+def calculate(conn: Session, cutoff: date, *, solo_nuevos: bool = False) -> dict:
     if cutoff > today_guayaquil():
         raise UnprocessableError("La fecha de corte no puede ser futura")
-    scores = repository.calculate_scores(conn, cutoff)
-    counts = repository.save_cases(conn, cutoff, scores)
+    scores = repository.calculate_scores(conn)
+    counts = repository.save_cases(conn, cutoff, scores, solo_nuevos=solo_nuevos)
     conn.commit()
     return {
         "fecha_calculo": cutoff,
@@ -55,6 +55,9 @@ def calculate(conn: Session, cutoff: date) -> dict:
         "casos_alto": counts["alto"],
         "casos_medio": counts["medio"],
         "casos_bajo": counts["bajo"],
+        "casos_creados": counts["creados"],
+        "casos_existentes": counts["existentes"],
+        "solo_nuevos": solo_nuevos,
     }
 
 

@@ -93,15 +93,34 @@ export interface FactoresRiesgo {
   puntaje_asistencia: number | string;
   puntaje_notas: number | string;
   meses_mora: number;
+  cuotas_vencidas: number;
+  monto_vencido: number | string;
   pagos_tardios_90_dias: number;
   cambio_faltas_puntos_porcentuales: number | string;
   descenso_promedio: number | string;
 }
 
+export interface RadarRepresentante {
+  codigo: string;
+  nombre?: string | null;
+  telefono?: string | null;
+  correo?: string | null;
+}
+
+export interface RadarEstudiante {
+  codigo: string;
+  nombre?: string | null;
+  curso?: string | null;
+  paralelo?: string | null;
+  estado?: string | null;
+}
+
 export interface RadarCaso {
   id: number;
   representante_codigo: string;
+  representante?: RadarRepresentante;
   estudiantes: string[];
+  estudiantes_detalle?: RadarEstudiante[];
   cursos: string[];
   fecha_calculo: string;
   puntaje_riesgo: number | string;
@@ -125,6 +144,7 @@ export interface RadarCasoDetalle extends RadarCaso {
 
 export interface RadarResumen {
   fecha_calculo: string | null;
+  fecha_datos?: string | null;
   total_familias: number;
   riesgo_alto: number;
   riesgo_medio: number;

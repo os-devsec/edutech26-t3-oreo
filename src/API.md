@@ -99,14 +99,14 @@ En `/resumen`, `escaladas` cuenta **casos distintos** (no promesas), porque la r
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
-| `GET` | `/api/v1/radar/summary` | Indicadores de la corrida más reciente |
-| `GET` | `/api/v1/radar/cases` | Casos familiares con puntaje, nivel y factores |
-| `GET` | `/api/v1/radar/cases/{id}` | Detalle, factores y auditoría del caso |
+| `GET` | `/api/v1/radar/summary` | Indicadores de la corrida más reciente (`fecha_calculo`, `fecha_datos`) |
+| `GET` | `/api/v1/radar/cases` | Casos familiares con puntaje, nivel, representante, estudiantes y factores |
+| `GET` | `/api/v1/radar/cases/{id}` | Detalle, familia, factores y auditoría del caso |
 | `PATCH` | `/api/v1/radar/cases/{id}/status` | Actualiza el seguimiento (`abierto`, `en_gestion`, `cerrado`) |
 
-Filtros del listado: `nivel`, `estado`, `curso`, `q`, `limit`, `offset`.
+Filtros del listado: `nivel`, `estado`, `curso`, `q`, `limit`, `offset`. La lectura consulta todas las familias de `estudiante`/`representante` y las vistas `v_tendencia_asistencia`, `v_tendencia_notas` y `pension`; no depende de ventanas relativas a hoy.
 
-El detalle de la señal y la fórmula están en [`docs/radar-permanencia.md`](docs/radar-permanencia.md).
+El detalle de la señal, la fórmula y el contrato de los reportes pendientes de n8n están en [`docs/radar-permanencia.md`](docs/radar-permanencia.md).
 
 ### n8n
 
@@ -117,6 +117,7 @@ Estos endpoints requieren `Authorization: Bearer <INTERNAL_API_TOKEN>`.
 | `GET` | `/api/pensiones/por-vencer?dias=7` | Pensiones próximas a vencer sin promesa pendiente |
 | `POST` | `/api/notificaciones` | Registra un envío (canal, plantilla, estado) |
 | `POST` | `/api/v1/radar/calculate` | Recalcula los casos del radar (lo dispara n8n a las 05:00) |
+| `POST` | `/api/v1/radar/calculate?solo_nuevos=true` | Siembra solo las familias sin caso, conservando los existentes |
 
 ## Ejemplos
 
@@ -146,6 +147,10 @@ curl "http://localhost:8000/api/pensiones/por-vencer?dias=7" \
   -H "Authorization: Bearer $INTERNAL_API_TOKEN"
 
 curl -X POST "http://localhost:8000/api/v1/radar/calculate" \
+  -H "Authorization: Bearer $INTERNAL_API_TOKEN"
+
+# Una sola vez: crear los casos faltantes sin tocar los de demo
+curl -X POST "http://localhost:8000/api/v1/radar/calculate?solo_nuevos=true" \
   -H "Authorization: Bearer $INTERNAL_API_TOKEN"
 ```
 

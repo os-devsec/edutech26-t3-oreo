@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock3,
+  FileText,
   Search,
   ShieldCheck,
   Users,
@@ -24,7 +25,7 @@ import {
 } from "../hooks/useRadar";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { cn } from "../lib/cn";
-import { formatDate } from "../lib/format";
+import { formatDate, formatMoney } from "../lib/format";
 import type {
   EstadoCaso,
   FactoresRiesgo,
@@ -76,6 +77,12 @@ function numero(value: number | string | null | undefined): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+function nombresEstudiantes(caso: RadarCaso): string[] {
+  const detalle = caso.estudiantes_detalle ?? [];
+  if (detalle.length === 0) return caso.estudiantes;
+  return detalle.map((estudiante) => estudiante.nombre || estudiante.codigo);
+}
+
 function indicadorPrincipal(factores: FactoresRiesgo): {
   label: string;
   detalle: string;
@@ -121,6 +128,32 @@ function RiskBadge({ nivel }: { nivel: NivelRiesgo }) {
   );
 }
 
+function ReportButton({
+  label,
+  className,
+}: {
+  label: string;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      disabled
+      title="Disparador pendiente de conexión con n8n"
+      className={cn(
+        "h-stack cursor-not-allowed items-center justify-center gap-2 rounded-full border border-dashed border-line bg-white/70 px-3 py-1.5 text-[11px] font-semibold text-ink-soft",
+        className,
+      )}
+    >
+      <FileText className="h-3.5 w-3.5" aria-hidden />
+      {label}
+      <span className="rounded-full bg-line/60 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.08em] text-ink-soft/80">
+        n8n · pendiente
+      </span>
+    </button>
+  );
+}
+
 function ScoreCell({ caso }: { caso: RadarCaso }) {
   const score = Math.min(100, Math.max(0, numero(caso.puntaje_riesgo)));
 
@@ -144,6 +177,7 @@ export default function RadarDashboard({ onVerPromesas, onNotify }: Props) {
   const [q, setQ] = useState("");
   const [nivel, setNivel] = useState<NivelRiesgo | "">("");
   const [estado, setEstado] = useState<EstadoCaso | "">("");
+  const [offset, setOffset] = useState(0);
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
   const debouncedQ = useDebouncedValue(q.trim(), 320);
@@ -154,14 +188,19 @@ export default function RadarDashboard({ onVerPromesas, onNotify }: Props) {
       nivel: nivel || undefined,
       estado: estado || undefined,
       limit: PAGE_SIZE,
+      offset,
     }),
-    [debouncedQ, nivel, estado],
+    [debouncedQ, nivel, estado, offset],
   );
 
   const resumenQuery = useRadarResumen();
   const casosQuery = useRadarCasos(filtros);
   const detalleQuery = useCasoRadar(selectedId);
   const mutation = useActualizarEstadoRadar();
+
+  useEffect(() => {
+    setOffset(0);
+  }, [debouncedQ, nivel, estado]);
 
   useEffect(() => {
     if (selectedId === null) return;
@@ -230,6 +269,12 @@ export default function RadarDashboard({ onVerPromesas, onNotify }: Props) {
             <p className="mt-2 text-[11px] text-ink-soft/80">
               Última corrida: {formatDate(resumen?.fecha_calculo ?? null)}
             </p>
+            <p className="text-[11px] text-ink-soft/80">
+              Señales escolares hasta: {formatDate(resumen?.fecha_datos ?? null)}
+            </p>
+            <div className="mt-3 h-stack flex-wrap gap-2">
+              <ReportButton label="Generar reporte general" />
+            </div>
           </div>
         </div>
 
@@ -448,10 +493,11 @@ export default function RadarDashboard({ onVerPromesas, onNotify }: Props) {
                           </span>
                           <div className="v-stack gap-0.5">
                             <span className="text-sm font-semibold leading-tight text-ink">
-                              {caso.representante_codigo}
+                              {caso.representante?.nombre || caso.representante_codigo}
                             </span>
                             <span className="max-w-[210px] truncate text-[11px] text-ink-soft">
-                              {caso.estudiantes.join(", ") || "Sin estudiantes"}
+                              {caso.representante_codigo} ·{" "}
+                              {nombresEstudiantes(caso).join(", ") || "Sin estudiantes"}
                             </span>
                           </div>
                         </div>
@@ -532,10 +578,11 @@ export default function RadarDashboard({ onVerPromesas, onNotify }: Props) {
                     <div className="h-stack items-start justify-between gap-3">
                       <div className="v-stack gap-0.5">
                         <span className="text-sm font-semibold text-ink">
-                          {caso.representante_codigo}
+                          {caso.representante?.nombre || caso.representante_codigo}
                         </span>
                         <span className="text-[11px] text-ink-soft">
-                          {caso.estudiantes.join(", ") || "Sin estudiantes"}
+                          {caso.representante_codigo} ·{" "}
+                          {nombresEstudiantes(caso).join(", ") || "Sin estudiantes"}
                         </span>
                       </div>
                       <RiskBadge nivel={caso.nivel} />
@@ -596,6 +643,36 @@ export default function RadarDashboard({ onVerPromesas, onNotify }: Props) {
               );
             })}
           </div>
+
+          {total > PAGE_SIZE ? (
+            <div className="h-stack flex-wrap items-center justify-between gap-3 rounded-[18px] border border-line bg-white/60 px-4 py-3">
+              <p className="text-[11px] text-ink-soft">
+                Mostrando{" "}
+                <strong className="font-semibold text-ink">
+                  {offset + 1}–{Math.min(offset + PAGE_SIZE, total)}
+                </strong>{" "}
+                de {total}
+              </p>
+              <div className="h-stack gap-2">
+                <button
+                  type="button"
+                  disabled={offset === 0}
+                  onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+                  className="rounded-full border border-line bg-paper/70 px-3 py-1.5 text-[11px] font-semibold text-ink transition hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Anterior
+                </button>
+                <button
+                  type="button"
+                  disabled={offset + PAGE_SIZE >= total}
+                  onClick={() => setOffset(offset + PAGE_SIZE)}
+                  className="rounded-full bg-ink px-3 py-1.5 text-[11px] font-semibold text-paper transition hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Siguiente
+                </button>
+              </div>
+            </div>
+          ) : null}
         </>
       )}
 
@@ -616,6 +693,13 @@ export default function RadarDashboard({ onVerPromesas, onNotify }: Props) {
           <Users className="h-3.5 w-3.5 text-brand" aria-hidden />
           Hermanos agrupados por familia
         </span>
+        <p className="w-full border-t border-line/70 pt-2 leading-relaxed">
+          Fórmula: pensiones = mín(50, meses en mora × 10 + pagos tardíos × 2) ·
+          asistencia = mín(30, tendencia de faltas × 1,5) · notas = mín(20, caída
+          entre parciales × 4). Se toma el peor valor entre hermanos. Nivel: alto
+          ≥ 60, medio ≥ 30, bajo &lt; 30. Fuentes: <code>pension</code>,{" "}
+          <code>v_tendencia_asistencia</code> y <code>v_tendencia_notas</code>.
+        </p>
       </div>
 
       {detalle ? (
@@ -657,6 +741,54 @@ export default function RadarDashboard({ onVerPromesas, onNotify }: Props) {
               </button>
             </div>
 
+            <div className="mt-5 rounded-[20px] border border-line bg-white/70 p-4">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-brand">
+                Familia
+              </p>
+              <p className="mt-1 text-sm font-semibold text-ink">
+                {detalle.representante?.nombre || detalle.representante_codigo}
+              </p>
+              <p className="text-[11px] text-ink-soft">
+                {detalle.representante_codigo}
+                {detalle.representante?.telefono
+                  ? ` · ${detalle.representante.telefono}`
+                  : ""}
+              </p>
+              <ul className="v-stack mt-3 gap-1.5">
+                {(detalle.estudiantes_detalle?.length
+                  ? detalle.estudiantes_detalle
+                  : detalle.estudiantes
+                ).map((estudiante) => {
+                  const item =
+                    typeof estudiante === "string"
+                      ? {
+                          codigo: estudiante,
+                          nombre: null,
+                          curso: null,
+                          paralelo: null,
+                          estado: null,
+                        }
+                      : estudiante;
+                  return (
+                    <li
+                      key={item.codigo}
+                      className="h-stack flex-wrap items-center justify-between gap-2 rounded-xl bg-paper/80 px-3 py-2 text-[11px]"
+                    >
+                      <span className="font-medium text-ink">
+                        {item.nombre || item.codigo}
+                      </span>
+                      <span className="text-ink-soft">
+                        {item.codigo}
+                        {item.curso ? ` · ${item.curso}` : ""}
+                        {item.paralelo ? ` ${item.paralelo}` : ""}
+                        {item.estado ? ` · ${item.estado}` : ""}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+
             <div className="mt-5 rounded-[20px] bg-ink p-5 text-paper">
               <div className="h-stack items-end justify-between gap-3">
                 <div className="v-stack gap-1">
@@ -679,27 +811,42 @@ export default function RadarDashboard({ onVerPromesas, onNotify }: Props) {
             </div>
 
             <div className="mt-6 v-stack gap-3">
-              <h3 className="font-display text-base font-semibold text-ink">
-                Desglose de señales
-              </h3>
+              <div>
+                <h3 className="font-display text-base font-semibold text-ink">
+                  Desglose de señales
+                </h3>
+                <p className="mt-1 text-[11px] leading-relaxed text-ink-soft">
+                  Cada factor toma el peor valor entre los hermanos y se suma
+                  hasta un máximo de 100 puntos.
+                </p>
+              </div>
               {[
                 {
                   label: "Pensiones",
                   value: numero(detalle.factores.puntaje_pensiones),
                   max: 50,
+                  formula: `${detalle.factores.meses_mora} meses en mora × 10 + ${detalle.factores.pagos_tardios_90_dias} pagos tardíos × 2 (tope 50)`,
+                  source: `${detalle.factores.cuotas_vencidas ?? 0} cuotas vencidas por ${formatMoney(numero(detalle.factores.monto_vencido))} · tabla pension`,
                 },
                 {
                   label: "Asistencia",
                   value: numero(detalle.factores.puntaje_asistencia),
                   max: 30,
+                  formula: `tendencia de faltas ${numero(detalle.factores.cambio_faltas_puntos_porcentuales).toFixed(1)} pts porcentuales × 1,5 (tope 30)`,
+                  source: "último mes con datos vs. mes anterior · v_tendencia_asistencia",
                 },
                 {
                   label: "Calificaciones",
                   value: numero(detalle.factores.puntaje_notas),
                   max: 20,
+                  formula: `caída de ${numero(detalle.factores.descenso_promedio).toFixed(2)} pts × 4 (tope 20)`,
+                  source: "diferencia entre los dos últimos parciales · v_tendencia_notas",
                 },
               ].map((factor) => (
-                <div key={factor.label} className="v-stack gap-1.5">
+                <div
+                  key={factor.label}
+                  className="v-stack gap-1.5 rounded-2xl border border-line bg-white/70 p-3"
+                >
                   <div className="h-stack items-center justify-between text-xs">
                     <span className="font-medium text-ink">{factor.label}</span>
                     <span className="font-semibold text-ink-soft">
@@ -714,15 +861,18 @@ export default function RadarDashboard({ onVerPromesas, onNotify }: Props) {
                       }}
                     />
                   </div>
+                  <p className="text-[11px] font-medium text-ink">
+                    {factor.formula}
+                  </p>
+                  <p className="text-[10px] text-ink-soft">{factor.source}</p>
                 </div>
               ))}
-              <p className="rounded-2xl bg-white/70 p-3 text-xs leading-relaxed text-ink-soft">
-                {detalle.factores.meses_mora} meses con mora,{" "}
-                {detalle.factores.pagos_tardios_90_dias} pagos tardíos en 90
-                días, cambio de faltas de{" "}
-                {numero(detalle.factores.cambio_faltas_puntos_porcentuales).toFixed(1)}{" "}
-                puntos y descenso de notas de{" "}
-                {numero(detalle.factores.descenso_promedio).toFixed(2)} puntos.
+              <p className="rounded-2xl bg-paper p-3 text-[11px] leading-relaxed text-ink-soft">
+                Nivel: <strong>alto</strong> desde 60 puntos,{" "}
+                <strong>medio</strong> desde 30 y <strong>bajo</strong> por
+                debajo. Las ventanas de asistencia y notas se anclan a la última
+                fecha con datos ({formatDate(resumen?.fecha_datos ?? null)}), no
+                a la fecha actual.
               </p>
             </div>
 
@@ -763,14 +913,20 @@ export default function RadarDashboard({ onVerPromesas, onNotify }: Props) {
               </div>
             ) : null}
 
-            <button
-              type="button"
-              onClick={() => onVerPromesas(detalle)}
-              className="mt-6 h-stack w-full items-center justify-center gap-2 rounded-full bg-ink px-4 py-3 text-xs font-semibold text-paper transition hover:bg-brand-strong"
-            >
-              Ver promesas de esta familia
-              <ArrowRight className="h-4 w-4" aria-hidden />
-            </button>
+            <div className="mt-6 v-stack gap-2">
+              <button
+                type="button"
+                onClick={() => onVerPromesas(detalle)}
+                className="h-stack w-full items-center justify-center gap-2 rounded-full bg-ink px-4 py-3 text-xs font-semibold text-paper transition hover:bg-brand-strong"
+              >
+                Ver promesas de esta familia
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </button>
+              <ReportButton
+                label="Generar reporte individual"
+                className="w-full py-3"
+              />
+            </div>
           </aside>
         </div>
       ) : null}

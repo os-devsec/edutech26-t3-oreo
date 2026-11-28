@@ -9,75 +9,51 @@ from sqlalchemy.orm import Session
 
 
 _SCORE_QUERY = """
-WITH fecha AS (SELECT CAST(:corte AS date) AS corte),
-alumnos AS (
+WITH referencia AS (
+    -- El dataset escolar no llega a hoy: las ventanas se anclan al ultimo dato
+    -- cargado para que una fecha vacia no borre la senal de asistencia.
+    SELECT (SELECT MAX(fecha_pago) FROM pension) AS ultimo_pago,
+           (SELECT MAX(fecha) FROM asistencia) AS ultima_asistencia
+), pagos AS (
+    SELECT p.estudiante_codigo,
+      COUNT(DISTINCT p.mes) FILTER (WHERE p.estado = 'vencido')::int AS meses_mora,
+      COUNT(*) FILTER (WHERE p.estado = 'vencido')::int AS cuotas_vencidas,
+      COALESCE(SUM(p.valor) FILTER (WHERE p.estado = 'vencido'), 0)::numeric AS monto_vencido,
+      COUNT(*) FILTER (
+        WHERE p.fecha_pago > p.fecha_vencimiento
+          AND p.fecha_pago >= r.ultimo_pago - INTERVAL '90 days'
+      )::int AS pagos_tardios
+      FROM pension p CROSS JOIN referencia r
+     GROUP BY p.estudiante_codigo
+), alumnos AS (
+    -- Se consideran todos los estudiantes con representante valido en la BD.
     SELECT e.codigo AS estudiante_codigo, e.representante_codigo, e.curso
       FROM estudiante e
-     WHERE e.estado = 'activo'
-), pensiones AS (
-    SELECT p.estudiante_codigo,
-           COUNT(DISTINCT p.mes) FILTER (
-             WHERE p.estado <> 'pagado' AND p.fecha_vencimiento < f.corte
-           )::int AS meses_mora,
-           COUNT(*) FILTER (
-             WHERE p.fecha_pago IS NOT NULL
-               AND p.fecha_pago > p.fecha_vencimiento
-               AND p.fecha_pago >= f.corte - INTERVAL '90 days'
-           )::int AS pagos_tardios
-      FROM pension p CROSS JOIN fecha f
-     GROUP BY p.estudiante_codigo
-), asistencia_periodos AS (
-    SELECT a.estudiante_codigo,
-      COUNT(*) FILTER (WHERE a.fecha >= f.corte - 30 AND a.fecha < f.corte
-                       AND a.estado IN ('falta_justificada','falta_injustificada')) AS faltas_recientes,
-      COUNT(*) FILTER (WHERE a.fecha >= f.corte - 30 AND a.fecha < f.corte) AS dias_recientes,
-      COUNT(*) FILTER (WHERE a.fecha >= f.corte - 60 AND a.fecha < f.corte - 30
-                       AND a.estado IN ('falta_justificada','falta_injustificada')) AS faltas_previas,
-      COUNT(*) FILTER (WHERE a.fecha >= f.corte - 60 AND a.fecha < f.corte - 30) AS dias_previos
-      FROM asistencia a CROSS JOIN fecha f
-     GROUP BY a.estudiante_codigo
-), promedios AS (
-    SELECT estudiante_codigo, anio_lectivo, quimestre, parcial, AVG(nota)::numeric AS promedio
-      FROM nota
-     GROUP BY estudiante_codigo, anio_lectivo, quimestre, parcial
-), notas_ordenadas AS (
-    SELECT *, ROW_NUMBER() OVER (
-      PARTITION BY estudiante_codigo
-      ORDER BY anio_lectivo DESC, quimestre DESC, parcial DESC
-    ) AS posicion
-      FROM promedios
-), tendencia_notas AS (
-    SELECT actual.estudiante_codigo,
-           GREATEST(0, anterior.promedio - actual.promedio)::numeric AS descenso
-      FROM notas_ordenadas actual
-      LEFT JOIN notas_ordenadas anterior
-        ON anterior.estudiante_codigo = actual.estudiante_codigo AND anterior.posicion = 2
-     WHERE actual.posicion = 1
+     WHERE e.representante_codigo IS NOT NULL
 ), alumno_factores AS (
     SELECT a.representante_codigo, a.estudiante_codigo, a.curso,
       COALESCE(p.meses_mora, 0)::int AS meses_mora,
+      COALESCE(p.cuotas_vencidas, 0)::int AS cuotas_vencidas,
+      COALESCE(p.monto_vencido, 0)::numeric AS monto_vencido,
       COALESCE(p.pagos_tardios, 0)::int AS pagos_tardios,
-      CASE WHEN COALESCE(ap.dias_recientes,0) = 0 OR COALESCE(ap.dias_previos,0) = 0 THEN 0
-        ELSE ((100.0 * ap.faltas_recientes / ap.dias_recientes)
-            - (100.0 * ap.faltas_previas / ap.dias_previos))::numeric END AS cambio_faltas,
-      COALESCE(tn.descenso, 0)::numeric AS descenso,
-      LEAST(50, COALESCE(p.meses_mora,0) * 10 + COALESCE(p.pagos_tardios,0) * 2)::numeric AS puntos_pensiones,
-      CASE WHEN COALESCE(ap.dias_recientes,0) = 0 OR COALESCE(ap.dias_previos,0) = 0 THEN 0
-        ELSE LEAST(30, GREATEST(0,
-          ((100.0 * ap.faltas_recientes / ap.dias_recientes)
-          - (100.0 * ap.faltas_previas / ap.dias_previos)) * 1.5))::numeric END AS puntos_asistencia,
-      LEAST(20, COALESCE(tn.descenso,0) * 4)::numeric AS puntos_notas
+      COALESCE(ta.tendencia_faltas, 0)::numeric AS cambio_faltas,
+      GREATEST(0, COALESCE(tn.caida, 0))::numeric AS descenso,
+      LEAST(50, COALESCE(p.meses_mora, 0) * 10 + COALESCE(p.pagos_tardios, 0) * 2)::numeric AS puntos_pensiones,
+      LEAST(30, GREATEST(0, COALESCE(ta.tendencia_faltas, 0) * 1.5))::numeric AS puntos_asistencia,
+      LEAST(20, GREATEST(0, COALESCE(tn.caida, 0)) * 4)::numeric AS puntos_notas
       FROM alumnos a
-      LEFT JOIN pensiones p USING (estudiante_codigo)
-      LEFT JOIN asistencia_periodos ap USING (estudiante_codigo)
-      LEFT JOIN tendencia_notas tn USING (estudiante_codigo)
+      LEFT JOIN pagos p USING (estudiante_codigo)
+      LEFT JOIN v_tendencia_asistencia ta ON ta.estudiante_codigo = a.estudiante_codigo
+      LEFT JOIN v_tendencia_notas tn ON tn.estudiante_codigo = a.estudiante_codigo
 ), familias AS (
-    -- El máximo por factor evita aumentar el puntaje solo por tener más hijos.
+    -- El maximo por factor evita aumentar el puntaje solo por tener mas hijos.
     SELECT representante_codigo,
       MAX(puntos_pensiones) AS puntos_pensiones,
       MAX(puntos_asistencia) AS puntos_asistencia,
       MAX(puntos_notas) AS puntos_notas,
       MAX(meses_mora) AS meses_mora,
+      MAX(cuotas_vencidas) AS cuotas_vencidas,
+      MAX(monto_vencido) AS monto_vencido,
       MAX(pagos_tardios) AS pagos_tardios,
       MAX(cambio_faltas) AS cambio_faltas,
       MAX(descenso) AS descenso,
@@ -96,6 +72,8 @@ SELECT representante_codigo,
          'puntaje_asistencia',puntos_asistencia,
          'puntaje_notas',puntos_notas,
          'meses_mora',meses_mora,
+         'cuotas_vencidas',cuotas_vencidas,
+         'monto_vencido',monto_vencido,
          'pagos_tardios_90_dias',pagos_tardios,
          'cambio_faltas_puntos_porcentuales',cambio_faltas,
          'descenso_promedio',descenso
@@ -105,8 +83,8 @@ SELECT representante_codigo,
 """
 
 
-def calculate_scores(session: Session, cutoff: date) -> list[dict]:
-    return [dict(row) for row in session.execute(text(_SCORE_QUERY), {"corte": cutoff}).mappings()]
+def calculate_scores(session: Session) -> list[dict]:
+    return [dict(row) for row in session.execute(text(_SCORE_QUERY)).mappings()]
 
 
 def _audit(session: Session, case_id: int, action: str, detail: dict) -> None:
@@ -116,9 +94,11 @@ def _audit(session: Session, case_id: int, action: str, detail: dict) -> None:
     """), {"accion": action, "entidad_id": str(case_id), "detalle": json.dumps(detail, ensure_ascii=False)})
 
 
-def save_cases(session: Session, cutoff: date, scores: list[dict]) -> dict[str, int]:
+def save_cases(
+    session: Session, cutoff: date, scores: list[dict], solo_nuevos: bool = False
+) -> dict[str, int]:
     session.execute(text("SELECT pg_advisory_xact_lock(hashtext('radar-permanencia-mvp-1'))"))
-    counts = {"alto": 0, "medio": 0, "bajo": 0}
+    counts = {"alto": 0, "medio": 0, "bajo": 0, "creados": 0, "existentes": 0}
     for row in scores:
         case = session.execute(text("""
             SELECT id, puntaje_riesgo, nivel, estado, factores
@@ -126,6 +106,11 @@ def save_cases(session: Session, cutoff: date, scores: list[dict]) -> dict[str, 
              WHERE representante_codigo=:representante_codigo
              ORDER BY fecha_calculo DESC, id DESC LIMIT 1 FOR UPDATE
         """), {"representante_codigo": row["representante_codigo"]}).mappings().first()
+        if case is not None and solo_nuevos:
+            # Modo de siembra: se conservan los casos ya materializados (por
+            # ejemplo los de demo) y solo se agregan las familias faltantes.
+            counts["existentes"] += 1
+            continue
         # Los casos de demo llevan `origen` en factores; conservarlo permite que
         # el seed siga siendo idempotente después de una corrida del radar.
         if case is not None and (case["factores"] or {}).get("origen"):
@@ -139,6 +124,7 @@ def save_cases(session: Session, cutoff: date, scores: list[dict]) -> dict[str, 
                         CAST(:factores AS jsonb), 'abierto') RETURNING id
             """), {**row, "fecha_calculo": cutoff, "factores": factors_json}).scalar_one()
             _audit(session, case_id, "calculo_radar_creado", {"fecha_calculo": cutoff.isoformat(), "nivel": row["nivel"]})
+            counts["creados"] += 1
         else:
             case_id = case["id"]
             changed = (Decimal(case["puntaje_riesgo"]) != Decimal(row["puntaje_riesgo"])
@@ -165,9 +151,13 @@ def latest_cutoff(session: Session) -> date | None:
 
 
 def summary(session: Session, cutoff: date | None) -> dict:
+    # Fecha de referencia de las señales escolares: el dataset no llega a hoy.
+    fecha_datos = session.execute(text("SELECT MAX(fecha) FROM asistencia")).scalar_one()
+    vacio = {"fecha_calculo": None, "total_familias": 0, "riesgo_alto": 0,
+             "riesgo_medio": 0, "riesgo_bajo": 0, "casos_abiertos": 0,
+             "fecha_datos": fecha_datos}
     if cutoff is None:
-        return {"fecha_calculo": None, "total_familias": 0, "riesgo_alto": 0,
-                "riesgo_medio": 0, "riesgo_bajo": 0, "casos_abiertos": 0}
+        return vacio
     row = session.execute(text("""
         SELECT COUNT(*)::int AS total_familias,
                COUNT(*) FILTER (WHERE nivel='alto')::int AS riesgo_alto,
@@ -176,7 +166,7 @@ def summary(session: Session, cutoff: date | None) -> dict:
                COUNT(*) FILTER (WHERE estado <> 'cerrado')::int AS casos_abiertos
           FROM caso_permanencia WHERE fecha_calculo=:fecha_calculo
     """), {"fecha_calculo": cutoff}).mappings().one()
-    return {"fecha_calculo": cutoff, **dict(row)}
+    return {"fecha_calculo": cutoff, **dict(row), "fecha_datos": fecha_datos}
 
 
 _LATEST = """
@@ -186,11 +176,30 @@ WITH ranked AS (
 ), latest AS (SELECT * FROM ranked WHERE rn=1)
 """
 
+# Datos de la BD en el momento de la lectura (no congelados en el cálculo):
+# nombre/contacto del representante y detalle de cada estudiante de la familia.
+_DETALLE_COLUMNS = """
+       COALESCE((
+         SELECT jsonb_build_object('codigo', r.codigo, 'nombre', r.nombre,
+                                   'telefono', r.telefono, 'correo', r.correo)
+           FROM representante r WHERE r.codigo = c.representante_codigo
+       ), '{}'::jsonb) AS representante,
+       COALESCE((
+         SELECT jsonb_agg(jsonb_build_object(
+                  'codigo', e.codigo, 'nombre', e.nombre, 'curso', e.curso,
+                  'paralelo', e.paralelo, 'estado', e.estado
+                ) ORDER BY e.codigo)
+           FROM estudiante e WHERE e.representante_codigo = c.representante_codigo
+       ), '[]'::jsonb) AS estudiantes_detalle,
+"""
+
 
 def _normalize_factors(factors: dict | None) -> dict:
     """Adapta casos guardados por el esquema anterior al contrato de la API."""
     factors = factors or {}
     if "puntaje_pensiones" in factors:
+        factors.setdefault("cuotas_vencidas", max(0, factors.get("meses_mora", 0)))
+        factors.setdefault("monto_vencido", 0)
         return factors
     pagos = factors.get("pagos") or {}
     asistencia = factors.get("asistencia") or {}
@@ -201,6 +210,8 @@ def _normalize_factors(factors: dict | None) -> dict:
         "puntaje_asistencia": min(30, max(0, asistencia.get("puntaje", 0) * 0.3)),
         "puntaje_notas": min(20, max(0, academico.get("puntaje", 0) * 0.2)),
         "meses_mora": max(0, pagos.get("meses_vencidos", 0)),
+        "cuotas_vencidas": max(0, pagos.get("cuotas_vencidas", 0)),
+        "monto_vencido": max(0, pagos.get("monto_vencido", 0)),
         "pagos_tardios_90_dias": max(0, pagos.get("pagos_tardios", 0)),
         "cambio_faltas_puntos_porcentuales": asistencia.get("tendencia_faltas_max", 0),
         "descenso_promedio": max(0, academico.get("caida_max", 0)),
@@ -211,6 +222,8 @@ def _case_item(row: dict) -> dict:
     row["factores"] = _normalize_factors(row.get("factores"))
     row["estudiantes"] = list(row.get("estudiantes") or [])
     row["cursos"] = list(row.get("cursos") or [])
+    row["estudiantes_detalle"] = list(row.get("estudiantes_detalle") or [])
+    row["representante"] = row.get("representante") or {"codigo": row["representante_codigo"]}
     row["promesas_pendientes"] = int(row.get("promesas_pendientes") or 0)
     return row
 
@@ -232,7 +245,7 @@ def list_cases(session: Session, cutoff: date, *, nivel, estado, curso, query, l
     total = session.execute(text(_LATEST + f"SELECT COUNT(*)::int FROM latest c WHERE {where}"), params).scalar_one()
     rows = session.execute(text(_LATEST + f"""
         SELECT c.id, c.representante_codigo, c.fecha_calculo, c.puntaje_riesgo,
-               c.nivel, c.estado, c.factores,
+               c.nivel, c.estado, c.factores, {_DETALLE_COLUMNS}
                COALESCE(ARRAY_AGG(DISTINCT e.codigo) FILTER (WHERE e.codigo IS NOT NULL), ARRAY[]::varchar[]) AS estudiantes,
                COALESCE(ARRAY_AGG(DISTINCT e.curso) FILTER (WHERE e.curso IS NOT NULL), ARRAY[]::varchar[]) AS cursos,
                (SELECT COUNT(*)::int FROM promesa_pago pp
@@ -250,9 +263,9 @@ def list_cases(session: Session, cutoff: date, *, nivel, estado, curso, query, l
 
 
 def get_case(session: Session, case_id: int) -> dict | None:
-    row = session.execute(text("""
+    row = session.execute(text(f"""
         SELECT c.id, c.representante_codigo, c.fecha_calculo, c.puntaje_riesgo,
-               c.nivel, c.estado, c.factores,
+               c.nivel, c.estado, c.factores, {_DETALLE_COLUMNS}
                COALESCE(ARRAY_AGG(DISTINCT e.codigo) FILTER (WHERE e.codigo IS NOT NULL), ARRAY[]::varchar[]) AS estudiantes,
                COALESCE(ARRAY_AGG(DISTINCT e.curso) FILTER (WHERE e.curso IS NOT NULL), ARRAY[]::varchar[]) AS cursos,
                (SELECT COUNT(*)::int FROM promesa_pago pp
