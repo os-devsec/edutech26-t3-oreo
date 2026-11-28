@@ -3,21 +3,6 @@
   "nodes": [
     {
       "parameters": {
-        "content": "Registra pagos de forma idempotente.\nEl disparador de base de datos marca las pensiones exitosas como pagadas.",
-        "height": 160,
-        "width": 440
-      },
-      "id": "a2d28f5f-b93e-4f57-bd99-552f5a2fa5f5",
-      "name": "Nota",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        0,
-        -240
-      ]
-    },
-    {
-      "parameters": {
         "inputSource": "passthrough"
       },
       "id": "fe8d8c87-8385-4c24-b6d9-5228b30248c3",

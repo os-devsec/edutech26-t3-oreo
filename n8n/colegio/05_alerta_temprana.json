@@ -3,21 +3,6 @@
   "nodes": [
     {
       "parameters": {
-        "content": "Reúne semanalmente las alertas de asistencia y rendimiento.\nAgrupa el informe por curso y paralelo para el equipo.",
-        "height": 160,
-        "width": 440
-      },
-      "id": "4aff2a5b-78fe-4c27-9c46-d1819630f622",
-      "name": "Nota",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        0,
-        -240
-      ]
-    },
-    {
-      "parameters": {
         "rule": {
           "interval": [
             {

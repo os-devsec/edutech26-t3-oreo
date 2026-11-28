@@ -3,21 +3,6 @@
   "nodes": [
     {
       "parameters": {
-        "content": "Procesa los cobros pendientes cada mañana, incluidos reintentos.\nRegistra cada resultado y avisa al equipo con un resumen.",
-        "height": 160,
-        "width": 440
-      },
-      "id": "390bd318-b2f7-440c-8ef2-ac511ecdeff2",
-      "name": "Nota",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        0,
-        -240
-      ]
-    },
-    {
-      "parameters": {
         "rule": {
           "interval": [
             {

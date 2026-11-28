@@ -3,21 +3,6 @@
   "nodes": [
     {
       "parameters": {
-        "content": "Simula avisos al equipo de cobranzas y al colegio.\nReemplazar por Slack, Telegram o correo electrónico.",
-        "height": 160,
-        "width": 440
-      },
-      "id": "9a68b8d3-a2fe-4a9e-aec8-81f758dd015c",
-      "name": "Nota",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        0,
-        -240
-      ]
-    },
-    {
-      "parameters": {
         "inputSource": "passthrough"
       },
       "id": "ae96e874-cacf-4077-94cc-5cee0d98adc8",

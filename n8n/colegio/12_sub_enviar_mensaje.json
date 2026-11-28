@@ -3,21 +3,6 @@
   "nodes": [
     {
       "parameters": {
-        "content": "Simula el envío de mensajes a familias.\nReemplazar por WaFloW (n8n-nodes-waflow-trigger), Gmail o SMTP.",
-        "height": 160,
-        "width": 440
-      },
-      "id": "f0100f25-bdb0-4c1f-8de8-a1c78de5e884",
-      "name": "Nota",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        0,
-        -240
-      ]
-    },
-    {
-      "parameters": {
         "inputSource": "passthrough"
       },
       "id": "ebfff3c9-8705-407f-a9a4-84360c854245",

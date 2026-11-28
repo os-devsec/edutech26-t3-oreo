@@ -3,21 +3,6 @@
   "nodes": [
     {
       "parameters": {
-        "content": "Marca pensiones vencidas y recuerda los saldos a las familias.\nConsolida para cobranzas la lista de familias con tres o más cuotas.",
-        "height": 160,
-        "width": 440
-      },
-      "id": "ddab2d69-ae05-4baa-af24-4df7477cf1de",
-      "name": "Nota",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        0,
-        -240
-      ]
-    },
-    {
-      "parameters": {
         "rule": {
           "interval": [
             {

@@ -2,21 +2,6 @@
   "name": "00 · Errores",
   "nodes": [
     {
-      "parameters": {
-        "content": "Gestiona errores de otros flujos.\nEnvía un resumen al equipo mediante el subflujo simulado.",
-        "height": 160,
-        "width": 440
-      },
-      "id": "81162572-f126-4fb8-a7a0-c38c6c077b6b",
-      "name": "Nota",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        0,
-        -240
-      ]
-    },
-    {
       "parameters": {},
       "id": "f5591f2e-8205-4564-ae2f-c1dea35389c5",
       "name": "Al ocurrir error",

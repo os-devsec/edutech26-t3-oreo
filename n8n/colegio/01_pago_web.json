@@ -3,21 +3,6 @@
   "nodes": [
     {
       "parameters": {
-        "content": "Recibe pagos de tarjeta o transferencias y registra el resultado.\nLa pasarela es simulada; protéjase el endpoint antes de producción.",
-        "height": 160,
-        "width": 440
-      },
-      "id": "146cc008-eb2e-4543-90cf-012b28bf549b",
-      "name": "Nota",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        0,
-        -240
-      ]
-    },
-    {
-      "parameters": {
         "httpMethod": "POST",
         "path": "pagar",
         "responseMode": "responseNode",

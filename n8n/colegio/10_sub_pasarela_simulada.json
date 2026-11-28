@@ -3,21 +3,6 @@
   "nodes": [
     {
       "parameters": {
-        "content": "Simula respuestas de una pasarela de tarjetas.\nReemplazar Código con la llamada HTTP real a Payphone, Kushki o Datafast.",
-        "height": 160,
-        "width": 440
-      },
-      "id": "4fb7e1ad-0a5d-4730-94da-2c79c878a015",
-      "name": "Nota",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        0,
-        -240
-      ]
-    },
-    {
-      "parameters": {
         "inputSource": "passthrough"
       },
       "id": "ee42d2eb-7cf5-49d5-810b-4790852ac9be",

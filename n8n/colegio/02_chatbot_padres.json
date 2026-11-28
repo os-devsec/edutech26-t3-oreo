@@ -3,21 +3,6 @@
   "nodes": [
     {
       "parameters": {
-        "content": "Asistente público para consultas por código de estudiante.\nUsa datos académicos y solicita asesoría al equipo; autenticar antes de producción.",
-        "height": 160,
-        "width": 440
-      },
-      "id": "2a420072-5c88-46d9-b9a4-57b1d5fb182a",
-      "name": "Nota",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        0,
-        -240
-      ]
-    },
-    {
-      "parameters": {
         "public": true,
         "mode": "hostedChat",
         "initialMessages": "Hola 👋 Soy el asistente del colegio. ¿Hiciste el pago de tu pensión? ¿Quieres una asesoría? Escríbeme el código de tu estudiante (EST-###) para ayudarte.",
